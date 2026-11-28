@@ -15,6 +15,7 @@ from ..wow import running_wow
 from ..files import disabled_dir, open_in_explorer
 from ..selfupdate import parse_version
 from ..lua import LINK_ADDON, OLD_LINK_ADDON
+from ..routeimage import with_image
 from ..sessions import (
     delete_session,
     import_link_sessions,
@@ -659,14 +660,19 @@ class SessionsPage:
         title = f"{self.sess_char_var.get() or tr('Alle Charaktere')}, {tr(dict(self.SESSION_PERIODS)[self.sess_period])}"
         prev = self.sessions_prev
 
+        route = self.route_image_maker() if s is not None else None
+
         def work():
             history = load_sessions(flavor) if flavor else []
             msgs = (session_messages(tpl, s, history, chars) if s is not None
                     else period_messages(tpl, title, shown, prev, history, chars))
+            image = route(s) if route and msgs else None
+            if image:
+                msgs = [with_image(msgs[0])] + msgs[1:]
             for i, m in enumerate(msgs):
                 if i:
                     time.sleep(1.0)
-                discord_send(url, m)
+                discord_send(url, m, file=image if i == 0 else None)
 
         def done(res, err):
             if err:
@@ -689,6 +695,9 @@ class SessionsPage:
         e.pack(fill="x", pady=(6, 0))
         e.bind("<FocusOut>", lambda ev: self._save_discord())
         e.bind("<Return>", lambda ev: self._save_discord())
+        self.route_image_var = tk.BooleanVar(value=bool(self.cfg.get("discord_route_image", True)))
+        ttk.Checkbutton(box, text=tr("Sitzungsberichten ein Kartenbild des Wegs anhängen"), variable=self.route_image_var,
+                        style="Wrap.TCheckbutton", command=self._save_route_image).pack(anchor="w", pady=(8, 0))
         ttk.Separator(box).pack(fill="x", pady=(12, 8))
         self._w_autopost(box).pack(fill="x")
         ttk.Separator(box).pack(fill="x", pady=(12, 8))
@@ -761,6 +770,10 @@ class SessionsPage:
                 self.presence_state_var.set(text)
 
         self.run_quiet(work, done)
+
+    def _save_route_image(self):
+        self.cfg["discord_route_image"] = bool(self.route_image_var.get())
+        save_config(self.cfg)
 
     def _save_discord(self):
         url = self.discord_var.get().strip()

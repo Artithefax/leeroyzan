@@ -41,6 +41,7 @@ from ..metrics import (
     template_name,
     template_report,
 )
+from ..routeimage import with_image
 from ..sessions import load_sessions
 from ..wow import running_wow
 from .theme import THEME
@@ -835,10 +836,12 @@ class StatisticsMixin:
         snap = copy.deepcopy({k: self.cfg.get(k) for k in ("stat_templates", "day_start")})
         chars = copy.deepcopy((self.link_state or {}).get("chars", {}))
         flavor = self.flavor
+        route = self.route_image_maker()
 
         def work():
             history = load_sessions(flavor)
             out = []
+            images: dict[str, tuple | None] = {}
             for j, url, todo in plans:
                 sent: list[str] = []
                 err = None
@@ -846,7 +849,13 @@ class StatisticsMixin:
                     try:
                         if sent:
                             time.sleep(1.0)
-                        send_messages(url, session_job_messages(j, snap, s, history, chars))
+                        msgs = session_job_messages(j, snap, s, history, chars)
+                        if route and msgs:
+                            if s["id"] not in images:
+                                images[s["id"]] = route(s)
+                            if images[s["id"]]:
+                                msgs = [with_image(msgs[0])] + msgs[1:]
+                        send_messages(url, msgs, file=images.get(s["id"]) if route else None)
                     except (OSError, ValueError, RuntimeError) as e:
                         err = e
                         break

@@ -10,7 +10,9 @@ from ..i18n import tr
 from ..config import log, save_config
 from ..ahshare import game_prices, load_shared
 from ..linkdata import LINK_SCHEMA, _norm_name, error_rows, notes_lines, write_link_data
+from ..guidedata import write_guide_data
 from ..questdb import ensure_reward_data, write_quest_data
+from ..waypoints import ways_payload
 
 
 class LinkDataMixin:
@@ -51,7 +53,8 @@ class LinkDataMixin:
                 "updates": updates, "managed": managed, "installed": installed, "profiles": profiles,
                 "whatsnew": list(self.link_news()), "knownIssues": issues,
                 "questGuide": {"on": self.quest_guide_on(), "at": int(self.cfg.get("quest_guide", {}).get("at", 0))},
-                "sharedPrices": game_prices(load_shared(self.flavor), self.ah_shared_days()) if self.flavor else {}}
+                "sharedPrices": game_prices(load_shared(self.flavor), self.ah_shared_days()) if self.flavor else {},
+                "waypoints": ways_payload(self.cfg, self.flavor) if self.flavor else {}}
 
     def schedule_link_write(self):
         if self._link_write_job:
@@ -77,17 +80,27 @@ class LinkDataMixin:
             root, flavor = self.root_path, self.flavor
             zn, fn = dict(self.link_state.get("zoneNames", {})), dict(self.link_state.get("factionNames", {}))
             names, on, token = dict(self.link_state.get("items", {})), self.quest_guide_on(), self.cfg.get("github_token", "")
+            mi = dict(self.link_state.get("mapIndex") or {})
 
             def work():
                 cm = ensure_reward_data(flavor, token) if on else None
-                return write_quest_data(root, flavor, zn, fn, cm, names, on)
+                res = write_quest_data(root, flavor, zn, fn, cm, names, on)
+                try:
+                    guide = write_guide_data(root, flavor, mi, zn)
+                except (OSError, ValueError) as e:          # Wachposten im Spiel sind ein Zusatz
+                    guide = f"error: {e}"
+                return res, guide
 
             def done(res, err):
                 self._quest_write_running = False
                 if err:
                     log.warning("Quests.lua für Leeroylink: %s", err)
-                elif res in ("written", "off"):
-                    log.info("Quests.lua für Leeroylink: %s (%s)", res, flavor)
+                    return
+                quests, guide = res
+                if quests in ("written", "off"):
+                    log.info("Quests.lua für Leeroylink: %s (%s)", quests, flavor)
+                if guide == "written" or str(guide).startswith("error"):
+                    log.info("Guide.lua für Leeroylink: %s (%s)", guide, flavor)
             self.run_quiet(work, done)
 
     def _link_state_changed(self):

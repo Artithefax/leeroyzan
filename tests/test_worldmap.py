@@ -438,7 +438,7 @@ class MapPageTests(unittest.TestCase):
                                                      "check_on_start": False, "self_update_mode": "off", "map_period": "all"}),
                                   encoding="utf-8")
         import leeroy.ui.worldmap as W
-        old_image = W.map_image
+        old_image, old_mimg = W.map_image, M.map_image
         W.map_image = lambda flavor, area: (None, "missing")          # kein Netz im Test
         errors = []
         app = lz.App()
@@ -534,6 +534,51 @@ class MapPageTests(unittest.TestCase):
             self.assertEqual(lz.link_version(lz.installed_link_dir(str(wow), "_forever_")), bundled)
             self.assertEqual(app.link_outdated(), ("", ""))
             self.assertFalse(app.auto_update_link())
+            # 2.8.0: Wegpunkte fürs Spiel, Heatmap und Nebel, Questroute, Instanzen, Farm-Planer, Kartenbild, Selbsttest
+            M.map_image = lambda flavor, area, fetch=True: (None, "missing")
+            app.map_show(1433, fit=True)
+            pump(0.5)
+            app.map_way_add(42.0, 63.5, "Hogger")
+            self.assertIn("1 Wegpunkt", app.map_ways_var.get())
+            self.assertEqual(app.build_link_payload()["waypoints"]["list"][0]["n"], "Hogger")
+            self.assertTrue(any(h[0] == "way" for h in app._map_hit.values()))
+            app._map_select(("coord", (10.0, 20.0)))
+            self.assertIn("Wegpunkt fürs Spiel", [w.cget("text") for w in app.map_actions.winfo_children()])
+            app.map_ways_show()
+            self.assertIn("Hogger", app.map_text.get("1.0", "end"))
+            app.map_layer_vars["heat"].set(True)
+            app.map_layer_vars["fog"].set(True)
+            app._map_layers_changed()
+            self.assertIn("Erkundungsnebel", app.map_info_var.get())
+            app.map_up()
+            pump(0.3)
+            app.map_heat_var.set("xp")
+            app._map_heat_changed()
+            self.assertIn("Heatmap", app.map_info_var.get())
+            app.map_show(1433, fit=True)
+            pump(0.3)
+            app.map_route_make()
+            self.assertIn("QuestieDB", app.map_text.get("1.0", "end"), "the quest route needs QuestieDB")
+            dm = next(i for i in app._map_instances if i["area"] == 1581)
+            app.map_show(dm["ui"], fit=True)
+            pump(3, until=lambda: app._map_inst is not None)
+            self.assertIn("Die Todesminen", app.map_text.get("1.0", "end"))
+            app.map_farm_open()
+            pump(5, until=lambda: "QuestieDB" in app.farm_note_var.get())
+            self.assertIn("QuestieDB", app.farm_note_var.get())
+            app._farm_win.destroy()
+            make = app.route_image_maker()
+            name, png = make(next(s_ for s_ in app.map_sessions if (s_.get("map") or {}).get("segs")))
+            self.assertEqual(name, "route.png")
+            self.assertTrue(png.startswith(b"\x89PNG"))
+            app.show_page("diagnose")
+            app._diag_select_view("check")
+            self.assertIn("Selbsttest", app.diag_text.get("1.0", "end"))
+            app.map_ways_clear()
+            app.map_layer_vars["heat"].set(False)
+            app.map_layer_vars["fog"].set(False)
+            app.show_page("map")
+            pump(0.5)
             # Filter und Ebenen
             app.map_period_cb.current(0)
             app._map_filter_changed()
@@ -547,6 +592,7 @@ class MapPageTests(unittest.TestCase):
             self.assertIn("Map", [b.cget("text") for b in app.nav_buttons.values()])
         finally:
             W.map_image = old_image
+            M.map_image = old_mimg
             for job in app.tk.splitlist(app.tk.call("after", "info")):
                 app.after_cancel(job)
             app.destroy()

@@ -61,6 +61,56 @@ def export_prices(data: dict, realm: str, author: str = "", flavor: str = "", no
             "at": int(now), "n": len(prices), "p": prices}
 
 
+def link_realm_key(realm: str, faction: str) -> str:
+    """Realm-Schlüssel für Preise, die nur Leeroylink kennt (kein Auctionator für diesen Realm)."""
+    return f"{realm} {faction}".strip()
+
+
+_FACTION_WORDS = {"alliance": ("alliance", "allianz"), "horde": ("horde",)}
+
+
+def realm_matches(key: str, realm: str, faction: str = "") -> bool:
+    """Passt ein Auctionator-Realmschlüssel („Realm Alliance“, „Realm-Allianz“ …) zu Realm und Fraktion aus Leeroylink?"""
+    k = key.casefold()
+    flat = re.sub(r"[\s'_-]+", "", k)
+    r = re.sub(r"[\s'_-]+", "", (realm or "").casefold())
+    if not r or r not in flat:
+        return False
+    named = [f for f, words in _FACTION_WORDS.items() if any(w in k for w in words)]
+    return not named or not faction or faction.casefold() in named
+
+
+def link_realm_keys(link_prices: dict, auctionator_realms) -> list[str]:
+    """Realms, für die es nur Leeroylink-Preise gibt (nicht schon unter einem Auctionator-Schlüssel)."""
+    out = []
+    for _p, _t, realm, faction in link_prices.values():
+        if not realm or any(realm_matches(k, realm, faction) for k in auctionator_realms):
+            continue
+        key = link_realm_key(realm, faction)
+        if key not in out:
+            out.append(key)
+    return out
+
+
+def add_link_prices(d: dict, link_prices: dict, realm_key: str, only_realm: bool = False) -> dict:
+    """Eigene Leeroylink-Preise (Modul „AH-Preisverlauf“) in eine Export-Datei mischen – je Gegenstand gilt der neuere.
+    Preise ohne Realm (Leeroylink vor 0.13) nur, wenn es ohnehin nur einen Realm gibt (only_realm)."""
+    added = 0
+    for iid, (price, ts, realm, faction) in link_prices.items():
+        if realm:
+            if not (realm_matches(realm_key, realm, faction) or realm_key == link_realm_key(realm, faction)):
+                continue
+        elif not only_realm:
+            continue
+        old = d["p"].get(str(iid))
+        if not old or ts > old[1]:
+            d["p"][str(iid)] = [int(price), int(ts)]
+            added += 1
+    d["n"] = len(d["p"])
+    d["own"] = added
+    return d
+
+
 def prices_to_bytes(d: dict) -> bytes:
     return json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 

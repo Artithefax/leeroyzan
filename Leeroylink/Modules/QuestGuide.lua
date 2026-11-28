@@ -586,11 +586,37 @@ local function visible(f)
 	return type(f) == "table" and f.IsVisible and f:IsVisible() and true or false
 end
 
+-- Self-check: does the tab really sit on the screen next to the game's window? Once per window and login.
+local function checkTab(host)
+	local tab = host.tab
+	if not (tab.IsShown and tab:IsShown()) then host.checkQueued = nil; return end
+	local l, r = tab.GetLeft and tab:GetLeft(), tab.GetRight and tab:GetRight()
+	local t, b = tab.GetTop and tab:GetTop(), tab.GetBottom and tab:GetBottom()
+	local sw, sh = UIParent.GetRight and UIParent:GetRight(), UIParent.GetTop and UIParent:GetTop()
+	local kinds = {}
+	for _, h in ipairs(hosts) do kinds[#kinds + 1] = h.kind end
+	local info = { hosts = table.concat(kinds, ","), ["at_" .. host.kind] = time() }
+	if type(l) ~= "number" or type(r) ~= "number" or type(t) ~= "number" or type(b) ~= "number" then
+		LZ.Check("questtab", "unknown", 1, info)
+		return
+	end
+	local on = l >= -1 and b >= -1 and (type(sw) ~= "number" or r <= sw + 1) and (type(sh) ~= "number" or t <= sh + 1)
+	LZ.Check("questtab", on and "ok" or "off", 1, info)
+end
+
 -- the tab is there while its window shows a quest the companion knows
 local function refreshTabs()
 	for _, host in ipairs(hosts) do
 		local id = mod.enabled and mod.opt.tab and visible(host.frame) and hostQuestID(host) or nil
-		if id and quest(id) then host.tab:Show() else host.tab:Hide() end
+		if id and quest(id) then
+			host.tab:Show()
+			if not host.checkQueued then             -- the game places it in the next frame
+				host.checkQueued = true
+				LZ.After(0.3, function() pcall(checkTab, host) end)
+			end
+		else
+			host.tab:Hide()
+		end
 	end
 end
 

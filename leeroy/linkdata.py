@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 
+from .i18n import tr
 from .wow import clean_wow_text
 from .curseforge import html_to_text
 from .lua import LINK_IMPORT, _LUA_NAME
@@ -147,6 +148,7 @@ def _norm_char(key: str, raw, account: str) -> dict:
         "questLog": _norm_quest_log(c.get("questLog")),
         "questsDone": [int(x) for x in re.findall(r"\d+", c["questsDone"])] if isinstance(c.get("questsDone"), str) else None,
         "pos": _norm_pos(c.get("pos")),
+        "explored": _norm_explored(c.get("explored")),
     }
 
 
@@ -173,6 +175,51 @@ def _norm_pos(raw) -> dict | None:
     return out
 
 
+def _norm_explored(raw) -> dict | None:
+    """Erkundete Teile jeder Zone (Leeroylink 0.13): {"t", "maps": {UiMapID: [(x1, y1, x2, y2) in Prozent]}}.
+    Eine Zone ohne Teile ist bekannt, aber noch nicht erkundet."""
+    e = _map(raw)
+    if not isinstance(e.get("maps"), dict):
+        return None
+    maps: dict[int, list[tuple[float, float, float, float]]] = {}
+    for k, v in _map(e.get("maps")).items():
+        ui = _int(k)
+        if ui <= 0 or not isinstance(v, str):
+            continue
+        rects = []
+        for part in v.split(";"):
+            bits = part.split(",")
+            if len(bits) != 4 or not all(b.strip().lstrip("-").isdigit() for b in bits):
+                continue
+            x, y, w, h = (int(b) / 100 for b in bits)
+            if w > 0 and h > 0:
+                rects.append((max(0.0, x), max(0.0, y), min(100.0, x + w), min(100.0, y + h)))
+        maps[ui] = rects
+    return {"t": _int(e.get("t")), "maps": maps}
+
+
+def _norm_selfcheck(raw) -> dict:
+    """Selbsttest aus dem Spiel (Leeroylink 0.13): je Bereich Zähler und letzte Angaben."""
+    out = {}
+    for area, a in _map(raw).items():
+        if not isinstance(a, dict) or not isinstance(area, str):
+            continue
+        out[area] = {k: (v if isinstance(v, (bool, str)) else _num(v)) for k, v in a.items()
+                     if isinstance(k, str) and isinstance(v, (bool, str, int, float))}
+    return out
+
+
+def _norm_link_prices(raw) -> dict[int, tuple[int, int, str, str]]:
+    """Eigene AH-Preise aus Leeroylink: {ID: (Preis, Zeit, Realm, Fraktion)} – Realm und Fraktion ab 0.13."""
+    out = {}
+    for k, e in _map(raw).items():
+        iid, e = _int(k), _map(e)
+        price, t = _int(e.get("last")), _int(e.get("t"))
+        if iid > 0 and price > 0 and t > 0:
+            out[iid] = (price, t, _text(e.get("r")), _text(e.get("f")))
+    return out
+
+
 def _norm_map_index(raw) -> dict:
     """Kartenverzeichnis aus dem Spiel: Name, Art, übergeordnete Karte, Lage auf dem Kontinent."""
     idx = _map(raw)
@@ -193,7 +240,7 @@ def link_state_from_dbs(dbs: list[tuple[str, dict]]) -> dict:
           "memory": {"t": 0, "total": 0, "list": []}, "wishlist": [], "reports": {}, "chars": {}, "items": {},
           "interface": 0, "addonVersion": "", "writtenAt": 0, "importSeen": 0,
           "questRewards": {}, "zoneNames": {}, "factionNames": {}, "questGuide": {"on": True, "at": 0},
-          "mapIndex": {"at": 0, "lang": "", "maps": {}}}
+          "mapIndex": {"at": 0, "lang": "", "maps": {}}, "selfcheck": {}, "linkPrices": {}}
     seen_wish = set()
     for account, db in dbs:
         g = _map(db.get("global"))
@@ -265,6 +312,12 @@ def link_state_from_dbs(dbs: list[tuple[str, dict]]) -> dict:
                     "choice": [{"id": _int(_map(x).get("id")), "n": _int(_map(x).get("n"), 1), "q": _int(_map(x).get("q"), 1),
                                 "name": _text(_map(x).get("name"))} for x in _list(r.get("choice"))],
                     "spell": _text(r.get("spell"))}
+        for area, a in _norm_selfcheck(g.get("selfcheck")).items():
+            if a.get("t", 0) >= st["selfcheck"].get(area, {}).get("t", -1):
+                st["selfcheck"][area] = dict(a, account=account)
+        for iid, p in _norm_link_prices(g.get("prices")).items():
+            if p[1] >= st["linkPrices"].get(iid, (0, -1))[1]:
+                st["linkPrices"][iid] = p
         mi = _norm_map_index(g.get("mapIndex"))
         if mi["maps"] and mi["at"] >= st["mapIndex"]["at"]:
             st["mapIndex"] = mi
@@ -328,6 +381,88 @@ def load_problems(state: dict) -> list[dict]:
         out.append({"name": name, "title": a["title"], "reason": a["reason"], "missing": a["missingDeps"]})
     out.sort(key=lambda p: p["name"].lower())
     return out
+
+
+# ----- Selbsttest aus dem Spiel ---------------------------------------------------------- #
+SELFCHECK_AREAS = [("mail", "AH-Erlöse"), ("map", "Wege und Orte"), ("questtab", "Reiter „Questreihe“"),
+                   ("explore", "Erkundungsnebel"), ("arrow", "Wegpunkt-Pfeil")]
+
+
+def selfcheck_rows(state: dict) -> list[dict]:
+    """Was Leeroylink über dieses Spiel herausgefunden hat, je Bereich: Urteil (ok, warn, info) und Zeilen."""
+    sc = state.get("selfcheck") or {}
+    rows = []
+    for key, label in SELFCHECK_AREAS:
+        a = sc.get(key) or {}
+        n = lambda k, a=a: int(a.get(k) or 0)       # noqa: E731
+        lines: list[str] = []
+        if key == "mail":
+            if n("missed"):
+                status, verdict = "warn", tr("AH-Post nicht immer erkannt")
+                lines.append(tr("{0}× kam Gold von einem Absender, der nach Auktionshaus aussieht, ohne Rechnung und ohne "
+                                "bekannten Betreff. Diese Erlöse stehen unter „Post von Spielern“.", n("missed")))
+                if a.get("lastSender"):
+                    lines.append(tr("Zuletzt: {0} – „{1}“", a.get("lastSender"), a.get("lastSubject") or ""))
+            elif n("invoice") + n("subject"):
+                status, verdict = "ok", tr("AH-Post wird erkannt")
+                lines.append(tr("{0}× über die Rechnung, {1}× über den Betreff.", n("invoice"), n("subject")))
+            else:
+                status, verdict = "info", tr("Noch keine AH-Post abgeholt")
+                lines.append(tr("Sobald du Gold aus dem Auktionshaus abholst, steht hier, ob Leeroylink es erkennt."))
+            if a.get("invoiceApi") is False:
+                lines.append(tr("Das Spiel kennt keine Rechnungen (GetInboxInvoiceInfo) – Leeroylink erkennt AH-Post nur am Betreff."))
+        elif key == "map":
+            out = n("pos") + n("nopos")
+            if not out + n("nomap") + n("inst"):
+                status, verdict = "info", tr("Noch nicht geprüft")
+            elif not n("pos"):
+                status, verdict = "warn", tr("Keine Koordinaten")
+                lines.append(tr("Außerhalb von Instanzen gab das Spiel keine Position heraus – Wege und Orte bleiben leer."))
+            elif out and n("pos") / out < 0.5:
+                status, verdict = "warn", tr("Position oft verborgen")
+                lines.append(tr("Nur {0} von {1} Abfragen hatten Koordinaten.", n("pos"), out))
+            else:
+                status, verdict = "ok", tr("Wege werden aufgezeichnet")
+                lines.append(tr("{0} von {1} Abfragen mit Koordinaten (Instanzen nicht mitgezählt).", n("pos"), out))
+            if n("nomap"):
+                lines.append(tr("{0}× wusste das Spiel nicht, auf welcher Karte du bist.", n("nomap")))
+        elif key == "questtab":
+            if n("off"):
+                status, verdict = "warn", tr("Reiter liegt außerhalb")
+                lines.append(tr("{0}× lag der Reiter am Questlog nicht ganz im Bild.", n("off")))
+            elif n("ok"):
+                status, verdict = "ok", tr("Reiter sitzt")
+                lines.append(tr("{0}× im Bild neben dem Fenster.", n("ok")))
+            elif n("unknown"):
+                status, verdict = "info", tr("Lage unbekannt")
+            else:
+                status, verdict = "info", tr("Noch nicht gezeigt")
+                lines.append(tr("Öffne einmal das Questlog mit einer Quest, die Leeroylink kennt."))
+            if a.get("hosts"):
+                lines.append(tr("Fenster: {0}", a.get("hosts")))
+        elif key == "explore":
+            if a.get("api") is False:
+                status, verdict = "warn", tr("Gibt das Spiel nicht heraus")
+                lines.append(tr("Ohne diese Angabe kann Leeroyzan keinen Erkundungsnebel zeigen."))
+            elif n("maps"):
+                status, verdict = "ok", tr("{0} Karten gelesen", n("maps"))
+            else:
+                status, verdict = "info", tr("Noch nicht gelesen")
+                lines.append(tr("Leeroylink liest die Erkundung beim Ausloggen."))
+        else:
+            if "world" not in a:
+                status, verdict = "info", tr("Noch nicht benutzt")
+            elif not a.get("facing"):
+                status, verdict = "warn", tr("Keine Blickrichtung")
+                lines.append(tr("Das Spiel verrät die Blickrichtung nicht – der Pfeil kann sich nicht drehen."))
+            elif not a.get("world"):
+                status, verdict = "ok", tr("Richtung geschätzt")
+                lines.append(tr("Ohne Weltkoordinaten schätzt der Pfeil die Richtung aus der Karte; die Entfernung fehlt."))
+            else:
+                status, verdict = "ok", tr("Pfeil mit Entfernung")
+        rows.append({"key": key, "label": tr(label), "status": status, "verdict": verdict, "lines": lines,
+                     "t": int(a.get("t") or 0), "ver": str(a.get("ver") or "")})
+    return rows
 
 
 # ----- Charaktere, Taschen, Rezepte ------------------------------------------------ #

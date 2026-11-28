@@ -3,9 +3,42 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
-## 2.7.0
+## 2.8.0
 
-### New: WoW update before *Play*
+This release also brings what was planned as 2.6.1 and 2.7.0 (auction house tooltips, WoW update before *Play*) – see the end of this section. Leeroylink is now **0.13**; Leeroyzan updates it by itself when WoW is closed.
+
+### New: waypoints in the game – pin and arrow, no TomTom
+- On the **Map** page, right click → *Set waypoint for the game*, or *Waypoint for the game* on anything you select (a place from your sessions, a guard, a quest objective, a coordinate). The card *Waypoints for the game* lists them.
+- After `/reload`, **Leeroylink** shows every waypoint as a pin on the world map (also on the continent map) and an **arrow** on the screen that points to the next one, with the distance. Reached waypoints tick themselves off and the arrow moves on to the next one.
+- Arrow: drag to move, right click = next waypoint, Shift + right click = clear all. Without world coordinates from the game the arrow estimates the direction from the map and leaves out the distance.
+- In the game: `/lz way x y [name]` adds one on the current map, `/lz way next`, `/lz way off`, `/lz way arrow on|off`. New tab **Travel** in the Leeroylink window.
+
+### New: quest route
+*Plan → Quest route for this zone* (needs QuestieDB and a character): the open objectives of every quest – at the spot where most of its targets are – and the turn-ins, in a short order that starts where your character was last. A turn-in never comes before its objective; stops at the same NPC become one. *Send to the game as waypoints* hands the route to the arrow.
+
+### New: guards in the game
+The guards menu now works in the game, too: Leeroyzan writes trainers, vendors and services from QuestieDB into the small load-on-demand addon **Leeroylink_Guide** (loaded only when you open the menu). The **Guards** button on the world map and `/lz guard` list class trainers (your own class first), profession trainers, vendors and services – the nearest in your zone first, else on your continent. One click sets a waypoint; *Show all on the world map* marks every one as a dot. `/lz guard tailor` goes straight to the nearest tailoring trainer.
+
+### New: heat map and fog of exploration
+- **Heat map** (map layer): on a continent the zones are coloured by **time**, **experience** or **gold farmed** (switch below the layers); inside a zone it shows where you spent your time.
+- **Fog of exploration** (map layer): darkens what the selected character has not discovered yet, says how much of the map is explored and which places you visited. On the overview, zones never entered stay in the fog. Leeroylink 0.13 reads the explored pieces of every zone when you log out.
+
+### New: farming planner
+*Plan → Farming planner* ranks zones for herbalism and mining: nodes from QuestieDB × AH prices × your pace. Prices come from Auctionator, prices from friends and Leeroylink's own. Where you have gathered before, it uses your own nodes per hour and what you really got there; elsewhere your average, or 25 nodes per hour. Filter by profession and by what your character can gather; *Show on the map* marks the nodes.
+
+### New: instance maps with bosses and kill history
+*Instances* opens every dungeon and raid: the bosses from QuestieDB on the map (gold = defeated by you, grey = not yet) and your history from the sessions – runs, kills per boss, first and last kill, the fastest fight and the fastest run. The game does not tell addons your position inside instances, so the map shows the bosses, not you.
+
+### New: map picture in Discord session reports
+Session reports (after every session and *Discord ↗* for one session) now carry a picture of the route on the zone where you were out most: start, end, deaths, level-ups, bosses. Switch it off in *Settings → Discord*. Without a map image from Wowhead the route is drawn on a grid.
+
+### New: own Leeroylink prices when sharing AH prices
+*Share → Send AH prices* now also sends the prices Leeroylink's *AH price history* saw – for each item the newer one wins. Leeroylink 0.13 notes the realm and faction of every price; realms that only Leeroylink knows appear in the realm list, too.
+
+### New: self-check (Diagnose → Self-check)
+Leeroylink 0.13 checks in the real game whether it gets what it needs and Leeroyzan shows the result: whether **AH mail** is recognised (by invoice or subject – and the sender and subject of mails that look like the AH but were not), whether the game gives **positions** for routes and places, whether the **Quest chain** tab sits on screen next to the quest log, whether **exploration** can be read and whether the **arrow** gets world coordinates and your facing. In the game: `/lz selfcheck`.
+
+### From 2.7.0: WoW update before *Play*
 On patch day, *Play* no longer starts a WoW that cannot log in:
 - **Play** first asks Blizzard's version server (usually well under a second) whether a newer build of your game version is out. Leeroyzan compares it with the build in `.build.info` in your WoW folder.
 - If WoW needs an update, Leeroyzan opens the **Battle.net app on the page of your game version** instead of WoW. The app downloads the update – automatically if *automatic updates* are on in its download settings, otherwise with one click on *Update*.
@@ -16,13 +49,11 @@ On patch day, *Play* no longer starts a WoW that cannot log in:
 
 Leeroyzan does not download game files itself; that is always the Battle.net app's job.
 
-### Fixed
+### Fixed (from 2.7.0)
 - *Browse…* next to the WoW folder could be cut off in a narrow settings column.
 - Bars at the top with two buttons cut off the second button when the text was long.
 
-## 2.6.1
-
-### New: item tooltips in the auction house
+### From 2.6.1: item tooltips in the auction house
 Hover over an item on the **Auction house** page and its tooltip appears next to the pointer, the way the game shows it: the name in its quality colour, item level, binding, armour or damage and speed, stats, *Equip:* and *Use:* effects, set pieces and set bonuses, the required level and the sell price.
 - The tooltip comes from Wowhead – for WoW Forever from Wowhead Forever – in the language Leeroyzan runs in. Every item is loaded once and kept until you close Leeroyzan.
 - While it loads, or when Wowhead cannot be reached, the tooltip shows what Leeroyzan knows itself: name, item level, category, required level and sell price.

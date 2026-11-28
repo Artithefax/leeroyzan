@@ -443,26 +443,51 @@ local function mailInfo(index)
 	if not _G.GetInboxHeaderInfo then return "mail", 0, 0 end
 	local h = { GetInboxHeaderInfo(index) }
 	local sender, subject, cash, cod, isGM = h[3], h[4], tonumber(h[5]) or 0, tonumber(h[6]) or 0, h[13]
-	local kind
+	local kind, how
 	local invoice = _G.GetInboxInvoiceInfo and GetInboxInvoiceInfo(index)
-	if invoice == "seller" then kind = "auction" end
+	if invoice == "seller" then kind, how = "auction", "invoice" end
 	if not kind and text(subject) then
 		for key, k in pairs(MAIL_SUBJECTS) do
 			local p = pattern(_G[key])
-			if p and subject:match(p) then kind = k; break end
+			if p and subject:match(p) then kind, how = k, "subject"; break end
 		end
 	end
 	if not kind then
 		if isGM then kind = "other" elseif ownChar(sender) then kind = "twink" else kind = "mail" end
 	end
-	return kind, cash, cod
+	return kind, cash, cod, how, sender, subject
+end
+
+-- Self-check: does this client tell us which mail comes from the auction house? A sender that
+-- looks like the AH but was not recognised means AH sales end up under "mail from players".
+local function ahSender(sender)
+	if not text(sender) then return false end
+	local l = sender:lower()
+	local own = type(_G.BUTTON_LAG_AUCTIONHOUSE) == "string" and _G.BUTTON_LAG_AUCTIONHOUSE:lower() or nil
+	if l:find("auktion", 1, true) or l:find("auction", 1, true) then return true end
+	return (own and own ~= "" and l:find(own, 1, true)) and true or false
+end
+
+local function checkMail(kind, how, sender, subject)
+	local info = { invoiceApi = _G.GetInboxInvoiceInfo ~= nil }
+	if how then
+		LZ.Check("mail", how, 1, info)
+	elseif ahSender(sender) then
+		info.lastSender, info.lastSubject = sender, text(subject) and subject or ""
+		LZ.Check("mail", "missed", 1, info)
+	else
+		LZ.Check("mail", kind == "twink" and "twink" or "player", 1, info)
+	end
 end
 
 local function onTakeMail(index, takesCash, takesItems)
 	if not s or not mod.enabled then return end
-	local ok, kind, cash, cod = pcall(mailInfo, index)
+	local ok, kind, cash, cod, how, sender, subject = pcall(mailInfo, index)
 	if not ok then return end
-	if takesCash and cash > 0 then queueMail({ kind = kind, money = cash }) end
+	if takesCash and cash > 0 then
+		queueMail({ kind = kind, money = cash })
+		pcall(checkMail, kind, how, sender, subject)
+	end
 	if takesItems and cod > 0 then queueMail({ kind = "cod", money = -cod }) end
 end
 

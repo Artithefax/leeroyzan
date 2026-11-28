@@ -96,6 +96,14 @@ The **Map** page shows your sessions on the zone maps: the routes you took (flig
 
 The **Guard** menu works like the guards in the cities, for every map: pick class or profession trainers, vendors or services (inn, bank, mailbox, flight master, transmogrifier …) and the map marks them, lists them with coordinates and names the other zones that have one. It reads the kind and title of every NPC from QuestieDB and only shows NPCs friendly to the selected character.
 
+**Waypoints for the game:** right click on the map (or *Waypoint for the game* on anything you select) sets a waypoint; *Plan → Quest route for this zone* orders the open objectives and turn-ins of the selected character into a short route (every turn-in after its objective) and sends it to the game as a list. After `/reload`, Leeroylink 0.13 shows each waypoint as a pin on the world map and an **arrow** on the screen that points to the next one, with the distance – no TomTom needed – and ticks off the ones you reach. In the game, `/lz way x y [name]` adds one, `/lz way next` skips, `/lz way off` clears.
+
+**Guards in the game:** Leeroyzan writes the trainers, vendors and services from QuestieDB into the load-on-demand addon `Leeroylink_Guide`; the *Guards* button on the world map and `/lz guard [search]` (e.g. `/lz guard tailor`) list the nearest ones and set a waypoint with one click.
+
+**Layers:** the *Heat map* colours the zones of a continent by time, experience or gold and shows inside a zone where you spent your time. The *Fog of exploration* darkens the parts of a zone the selected character has not discovered yet (Leeroylink 0.13 reads the explored pieces when you log out) and marks zones never entered on the overview.
+
+**Plan → Farming planner** ranks zones for herbalism and mining: nodes from QuestieDB × AH prices (Auctionator, prices from friends, Leeroylink's own) × your own pace from your sessions, or an estimate where you have not gathered yet. **Instances** opens the map of a dungeon or raid with its bosses and your kill history (runs, kills, fastest run) – the game does not tell addons your position inside instances, so the map shows the bosses, not you.
+
 Where the data comes from: Leeroylink 0.9 records the position every few seconds (only while it changes) as compact text in the session, plus the quest log, the finished quest IDs and an index of the game's maps. Coordinates are the game's own (percent of the zone map), the same as Questie and Wowhead use; QuestieDB's own tables (`support/<flavor>/Zones`) translate between the game's map IDs and the area IDs of Questie and Wowhead – WoW Forever has its own. Map images are downloaded from Wowhead once per zone into `Leeroyzan-Data\wowhead\img`; zones without an image are drawn as a grid.
 
 ## Discord
@@ -146,6 +154,8 @@ ruff check .
 - `tests/test_discordshare.py` checks the Discord posts (builds, guides, Wowhead, quests, characters, addon lists) against Discord's limits and clicks every *Discord ↗* button in the window; `tests/test_presence.py` talks to a stand-in for the Discord app.
 - `tests/test_statistics.py` checks the statistics building blocks, templates, play days and calendar weeks and the schedule of the Discord post jobs; `tests/test_ahshare.py` the AH price files, merging by timestamp, the auction house rows and the tooltip in Leeroylink.
 - `tests/test_gui.py` opens the window in every layout and language and shows every page (on Linux: `xvfb-run -a python -m unittest tests.test_gui`).
+- `tests/test_travel.py` runs Leeroylink 0.13 in a stand-in game: waypoints from Leeroyzan's Data.lua with the arrow and world map pins, the guards menu with Leeroyzan's Guide.lua, exploration, the self-check and AH prices with their realm – and reads the saved variables back.
+- `tests/test_mapplus.py` checks the quest route, heat map and fog, the farming planner, instance bosses and kill history, the PNG route picture for Discord, the guards data and own prices when sharing.
 - `tests/test_worldmap.py` checks the map: routes and places from the scenario, zone tables, map images, the quest layer (with a small stand-in for QuestieDB), the search and the page itself (zoom, replay, overview, search).
 - `tests/test_i18n.py`, `tests/test_static.py` and `tests/test_lua_globals.py` check translations, typical mistakes in the source and stray Lua globals (needs `luac`).
 - `tests/test_windows.py` covers what only exists on Windows: encrypted keys (DPAPI), the process list, waiting for a process, replacing the `.exe` and the signature check.

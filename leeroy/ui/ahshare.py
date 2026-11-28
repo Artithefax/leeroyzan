@@ -12,7 +12,9 @@ from ..ahshare import (
     DEFAULT_MAX_DAYS,
     PRICE_EXT,
     PriceError,
+    add_link_prices,
     export_prices,
+    link_realm_keys,
     fetch_discord_file,
     fresh_prices,
     load_shared,
@@ -147,6 +149,7 @@ class AhShareMixin:
                 return
             self._ahs_data = data
             realms = sorted(data["realms"], key=lambda r: -len(data["realms"][r]))
+            realms += link_realm_keys(self.link_state.get("linkPrices", {}), data["realms"])
             self.ahs_realm_cb.configure(values=realms)
             if self.ahs_realm_var.get() not in realms:
                 self.ahs_realm_var.set(realms[0] if realms else "")
@@ -163,6 +166,7 @@ class AhShareMixin:
         if not data or not realm:
             return None
         d = export_prices(data, realm, self._share_author(), self.flavor)
+        add_link_prices(d, self.link_state.get("linkPrices", {}), realm, only_realm=len(self.ahs_realm_cb.cget("values") or ()) <= 1)
         return d if d["n"] else None
 
     def _ahs_show_status(self):
@@ -172,7 +176,8 @@ class AhShareMixin:
             return
         newest = max(v[1] for v in d["p"].values())
         self.ahs_status.set(tr("Deine Preise: {0} Gegenstände · Stand {1}", fmt_int(d["n"]),
-                               datetime.fromtimestamp(newest).strftime(tr("%d.%m.%Y %H:%M"))))
+                               datetime.fromtimestamp(newest).strftime(tr("%d.%m.%Y %H:%M")))
+                            + (tr(" · davon {0} aus Leeroylink", fmt_int(d["own"])) if d.get("own") else ""))
 
     def ah_share_discord(self):
         d = self._ahs_export()
