@@ -15,6 +15,7 @@ venv/
 # Local data – never commit personal config, API keys, backups or exports
 Leeroyzan-Data/
 config.json
+!testing/config.json
 *.lzpack
 *.lzlist
 backups/

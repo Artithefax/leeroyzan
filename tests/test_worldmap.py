@@ -435,7 +435,8 @@ class MapPageTests(unittest.TestCase):
         (wow / ".build.info").write_text("Branch!STRING:0|Version!STRING:0|Product!STRING:0\neu|1.60.1.1|wow_forever\n")
         lz.CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)       # beim Import festgelegt (alle Tests zusammen)
         lz.CONFIG_FILE.write_text(json.dumps({"wow_root": str(wow), "flavor": "_forever_", "language": "de",
-                                                     "check_on_start": False, "self_update_mode": "off", "map_period": "all"}),
+                                                     "check_on_start": False, "self_update_mode": "off", "map_period": "all",
+                                              "test_autosync": False}),
                                   encoding="utf-8")
         import leeroy.ui.worldmap as W
         old_image, old_mimg = W.map_image, M.map_image

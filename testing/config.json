@@ -1,0 +1,7 @@
+{
+  "_info": "Leeroyzan liest diese Datei auf der Seite Tests. form = Link zum Ausfüllen des Google-Formulars, sheet = Link der Antworttabelle (im Web veröffentlicht oder für jeden mit dem Link lesbar). Ohne Formular: client_id = Client-ID einer GitHub-App mit Device Flow. round = Testrunde, z. B. \"2.9\" (leer = Haupt- und Nebennummer der Leeroyzan-Version). issue = Nummer des GitHub-Issues der Runde (optional).",
+  "form": "",
+  "sheet": "",
+  "client_id": "",
+  "round": ""
+}

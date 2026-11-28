@@ -283,6 +283,8 @@ class WidgetsMixin:
             self.qdb_open()
         elif key == "map":
             self.map_open()
+        elif key == "tests":
+            self.tests_open()
         elif key == "auction":
             self.ah_open()
         elif key == "sessions":
