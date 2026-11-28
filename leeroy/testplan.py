@@ -3,9 +3,9 @@
 Ein Ergebnis = ein Testpunkt von einem Tester: {"s": Status, "note": Beschreibung, "t": Zeitpunkt, "v": Leeroyzan-Version,
 "game": Spielversion}. Status: ok (funktioniert), part (teilweise), fail (funktioniert nicht), skip (nicht getestet).
 
-Eine Testrunde (z. B. „2.8“) hat ein GitHub-Issue im Repo. Jeder Tester hat dort genau einen Kommentar mit seinen
-Ergebnissen – als lesbare Tabelle und als JSON für Leeroyzan (siehe testsync.py). Die eigenen Ergebnisse liegen
-außerdem lokal in Leeroyzan-Data/testing/<Runde>.json, damit Testen auch offline geht.
+Abgeglichen wird über ein Google-Formular mit verknüpfter Tabelle (testform.py, die Tester brauchen kein Konto) oder,
+solange keins eingerichtet ist, über ein GitHub-Issue je Testrunde (testsync.py). Die eigenen Ergebnisse liegen außerdem
+lokal in Leeroyzan-Data/testing/<Runde>.json, damit Testen auch offline geht.
 """
 from __future__ import annotations
 
@@ -54,7 +54,8 @@ def store_path(rnd: str) -> Path:
 
 
 def empty_store(rnd: str) -> dict:
-    return {"round": rnd, "mine": {}, "others": {}, "issue": 0, "comment": 0, "login": "", "synced": 0, "pushed": ""}
+    return {"round": rnd, "mine": {}, "others": {}, "issue": 0, "comment": 0, "login": "", "synced": 0, "pushed": "",
+            "sent": {}, "form": {}}
 
 
 def load_store(rnd: str) -> dict:
@@ -68,6 +69,9 @@ def load_store(rnd: str) -> dict:
     out.update({k: d[k] for k in out if k in d})
     out["mine"] = clean_results(d.get("mine"))
     out["others"] = {str(k): v for k, v in (d.get("others") or {}).items() if isinstance(v, dict)}
+    out["sent"] = {str(k): int(v) for k, v in (d.get("sent") or {}).items() if isinstance(v, (int, float))} \
+        if isinstance(d.get("sent"), dict) else {}
+    out["form"] = d["form"] if isinstance(d.get("form"), dict) else {}
     return out
 
 

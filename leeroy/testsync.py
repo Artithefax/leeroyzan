@@ -61,6 +61,10 @@ def remote_config(fetch=None) -> dict:
         out["round"] = d["round"].strip()
     if isinstance(d.get("issue"), int) and d["issue"] > 0:        # fest vorgegebenes Issue der Runde
         out["issue"] = d["issue"]
+    from .testform import google_url
+    for key in ("form", "sheet"):                                   # Google-Formular und seine Tabelle
+        if isinstance(d.get(key), str) and google_url(d[key]):
+            out[key] = d[key].strip()
     return out
 
 

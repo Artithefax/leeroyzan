@@ -15,6 +15,7 @@ from ..testcatalog import AREAS, CASES, area_name, case_text, needs_text
 from ..testplan import (
     STATUS_MARK, all_results, case_state, csv_table, default_round, load_store, save_store, set_result, status_name, summary,
 )
+from ..testform import FormError, form_info, google_url, read_sheet, sync_form
 from ..testsync import GitHub, Pending, SyncError, TokenError, client_id, issue_url, poll_login, remote_config, start_login, sync
 from .theme import THEME
 
@@ -33,7 +34,7 @@ class TestingPage:
         page, head = self._page("tests", tr("Werkzeuge"), tr("Tests"))
         self.test_state_var = tk.StringVar()
         ttk.Label(head, textvariable=self.test_state_var, style="Body.TLabel").pack(side="right", anchor="s")
-        self._test_remote: dict = {}
+        self._test_remote: dict = dict(self.cfg.get("test_remote") or {})        # zuletzt gelesene testing/config.json
         self._test_round = self.cfg.get("test_round") or default_round()
         self._test_store = load_store(self._test_round)
         self._test_busy = getattr(self, "_test_busy", False)          # die Seite wird beim Sprachwechsel neu gebaut
@@ -56,7 +57,7 @@ class TestingPage:
         self.test_login_btn = ttk.Button(bar, text=tr("Mit GitHub anmelden"), command=self.test_login)
         self.test_login_btn.pack(side="left", padx=(8, 0))
         ttk.Button(bar, text=tr("Als Tabelle speichern"), command=self.test_export).pack(side="right")
-        ttk.Button(bar, text=tr("Auf GitHub ↗"), command=lambda: webbrowser.open(issue_url(self._test_store), new=2)).pack(side="right", padx=(0, 8))
+        ttk.Button(bar, text=tr("Ergebnisse online ↗"), command=self.test_open_online).pack(side="right", padx=(0, 8))
         self.test_sync_btn = ttk.Button(bar, text=tr("Jetzt abgleichen"), style="Primary.TButton", command=lambda: self.test_sync(manual=True))
         self.test_sync_btn.pack(side="right", padx=(0, 8))
 
@@ -193,8 +194,8 @@ class TestingPage:
             parts += [(tr("Tests") + "\n", "title"),
                       (tr("Wähle links einen Testpunkt. Probiere aus, was unter „Test“ steht, und trage ein, ob die Funktion "
                           "tut, was sie soll – mit einer kurzen Beschreibung, was passiert ist.") + "\n\n", ""),
-                      (tr("Dein Name und das Datum kommen automatisch dazu. Mit GitHub-Anmeldung sehen die anderen Tester "
-                          "deine Ergebnisse, und du ihre – Leeroyzan gleicht sie über ein Issue im Leeroyzan-Repo ab.") + "\n", "dim")]
+                      (tr("Dein Name und das Datum kommen automatisch dazu. Leeroyzan gleicht die Ergebnisse aller Tester "
+                          "von selbst ab – du siehst, was die anderen gefunden haben, und sie deine.") + "\n", "dim")]
             self._set_text(self.test_text, parts=parts)
             self.test_status_var.set("")
             self.test_note.delete("1.0", "end")
@@ -251,6 +252,8 @@ class TestingPage:
             self.test_note.focus_set()
             return
         self._test_save_name()
+        if self._test_form() and not self.test_name_var.get().strip():
+            self.set_status(tr("Trag oben deinen Namen ein – erst dann gehen deine Ergebnisse an die anderen."))
         set_result(self._test_store, cid, status, note, self.flavor or "")
         save_store(self._test_store)
         self.cfg["tests_active"] = True
@@ -276,8 +279,19 @@ class TestingPage:
 
     def _test_push_now(self):
         self._test_push_job = None
-        if self.cfg.get("test_github_token"):
+        if self._test_form() or self.cfg.get("test_github_token"):
             self.test_sync()
+
+    def _test_form(self, remote: dict | None = None) -> tuple[str, str] | None:
+        """(Formular-Link, Tabellen-Link), wenn ein Google-Formular eingerichtet ist – eigene Einstellung vor dem Repo."""
+        remote = self._test_remote if remote is None else remote
+        form = (self.cfg.get("test_form") or "").strip() or remote.get("form", "")
+        sheet = (self.cfg.get("test_sheet") or "").strip() or remote.get("sheet", "")
+        return (form, sheet) if form and sheet and google_url(form) and google_url(sheet) else None
+
+    def test_open_online(self):
+        f = self._test_form()
+        webbrowser.open(f[1] if f else issue_url(self._test_store), new=2)
 
     # ----- Abgleich ----------------------------------------------------------------------- #
     def test_sync(self, manual: bool = False):
@@ -286,18 +300,24 @@ class TestingPage:
                 self._test_schedule_push()
             return
         self._test_busy = True
-        self.test_state_var.set(tr("Gleiche mit GitHub ab …"))
-        token, name, lang = self.cfg.get("test_github_token", ""), self._test_me(), cur_lang()
+        self.test_state_var.set(tr("Gleiche ab …"))
+        token, lang = self.cfg.get("test_github_token", ""), cur_lang()
+        name = self.test_name_var.get().strip()
         store = {**self._test_store, "mine": dict(self._test_store["mine"]), "others": dict(self._test_store["others"])}
         want_round = self.cfg.get("test_round", "")
+        own_form = (self.cfg.get("test_form") or "", self.cfg.get("test_sheet") or "")
 
         def work():
             remote = remote_config()
             rnd = want_round or remote.get("round") or default_round()
             st = store if rnd == store["round"] else load_store(rnd)
+            form = (own_form[0].strip() or remote.get("form", ""), own_form[1].strip() or remote.get("sheet", ""))
+            if form[0] and form[1]:
+                info = dict(sync_form(st, name, form[0], form[1], lang), backend="form")
+                return remote, st, info
             if remote.get("issue") and st.get("issue") != remote["issue"]:      # Issue im Repo festgelegt
                 st["issue"], st["comment"], st["pushed"] = remote["issue"], 0, ""
-            info = sync(st, name, GitHub(token), lang)
+            info = dict(sync(st, name or st.get("login") or "", GitHub(token), lang), backend="github")
             return remote, st, info
 
         def done(res, err):
@@ -307,14 +327,18 @@ class TestingPage:
                     self.cfg["test_github_token"] = ""
                     save_config(self.cfg)
                     self._test_login_label()
-                msg = str(err) if isinstance(err, SyncError) else tr("Abgleich fehlgeschlagen: {0}", err)
+                msg = str(err) if isinstance(err, (SyncError, FormError)) else tr("Abgleich fehlgeschlagen: {0}", err)
                 log.warning("Testen: %s", err)
                 self.test_state_var.set(msg)
                 if manual:
                     self.warn(msg)
                 return
             remote, st, info = res
-            self._test_remote = remote
+            if remote:
+                self._test_remote = remote
+                if remote != self.cfg.get("test_remote"):
+                    self.cfg["test_remote"] = remote
+                    save_config(self.cfg)
             if st["round"] == self._test_store["round"]:
                 # was während des Abgleichs neu eingetragen wurde, bleibt
                 for cid, r in self._test_store["mine"].items():
@@ -323,11 +347,15 @@ class TestingPage:
             self._test_store = st
             self._test_round = st["round"]
             save_store(st)
-            if info["readonly"]:
+            if info["backend"] == "form":
+                text = tr("Abgeglichen um {0} · {1} Tester", time.strftime("%H:%M"), info["testers"])
+                if info["noname"] and st["mine"]:
+                    text = tr("Trag oben deinen Namen ein – erst dann gehen deine Ergebnisse an die anderen.")
+            elif info["readonly"]:
                 text = tr("Gelesen: {0} Tester. Zum Mitschreiben mit GitHub anmelden.", info["testers"])
             else:
                 text = tr("Abgeglichen um {0} · {1} Tester", time.strftime("%H:%M"), info["testers"])
-            if not info["issue"]:
+            if info["backend"] == "github" and not info["issue"]:
                 text = tr("Noch kein Testlauf auf GitHub – er entsteht mit dem ersten angemeldeten Tester.")
             self.test_state_var.set(text)
             self._test_login_label()
@@ -338,7 +366,10 @@ class TestingPage:
     # ----- Anmeldung ---------------------------------------------------------------------- #
     def _test_login_label(self):
         login = self._test_store.get("login") if self.cfg.get("test_github_token") else ""
-        if self.cfg.get("test_github_token"):
+        if self._test_form():
+            self.test_login_var.set(tr("Abgleich: Google-Formular"))
+            self.test_login_btn.configure(text=tr("Formular einrichten …"), command=self.test_form_dialog)
+        elif self.cfg.get("test_github_token"):
             self.test_login_var.set(tr("GitHub: @{0}", login) if login else tr("GitHub: angemeldet"))
             self.test_login_btn.configure(text=tr("Abmelden"), command=self.test_logout)
         else:
@@ -354,7 +385,7 @@ class TestingPage:
     def test_login(self):
         cid = client_id(self.cfg, self._test_remote)
         if not cid:
-            self._test_token_dialog()
+            self.test_form_dialog()
             return
 
         def done(res, err):
@@ -432,6 +463,78 @@ class TestingPage:
             "https://github.com/settings/tokens/new?scopes=public_repo&description=Leeroyzan-Test", new=2)).pack(side="left", padx=(8, 0))
         ttk.Button(row, text=tr("Abbrechen"), command=win.destroy).pack(side="right")
         e.bind("<Return>", lambda ev: ok())
+
+    # ----- Google-Formular einrichten ------------------------------------------------------- #
+    def test_form_dialog(self):
+        """Formular- und Tabellen-Link eintragen und prüfen (für den, der die Tests verteilt)."""
+        t = THEME
+        win = tk.Toplevel(self)
+        win.title(tr("Formular einrichten"))
+        win.configure(bg=t["bg"])
+        win.transient(self)
+        self._test_form_win = win
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text=tr("Die Ergebnisse aller Tester landen über ein Google-Formular in einer Google-Tabelle – die Tester "
+                             "brauchen dafür kein Konto. Fragen im Formular (Kurzantwort, „Beschreibung“ als Absatz): Tester, "
+                             "Testpunkt, Funktion, Ergebnis, Beschreibung, Daten. Keine Anmeldung verlangen, keine E-Mail-"
+                             "Adressen sammeln. Die Antworttabelle im Web als CSV veröffentlichen (Datei → Freigeben → Im Web "
+                             "veröffentlichen)."),
+                  style="Body.TLabel", wraplength=520, justify="left").pack(anchor="w")
+        cur = self._test_form() or ("", "")
+        self.test_form_var, self.test_sheet_var = tk.StringVar(value=cur[0]), tk.StringVar(value=cur[1])
+        for label, var in ((tr("Link zum Ausfüllen des Formulars („Senden“ → Link):"), self.test_form_var),
+                           (tr("Link der Antworttabelle (veröffentlicht als CSV oder für jeden mit dem Link lesbar):"), self.test_sheet_var)):
+            ttk.Label(f, text=label, style="Body.TLabel").pack(anchor="w", pady=(12, 2))
+            ttk.Entry(f, textvariable=var, width=80).pack(fill="x")
+        self.test_form_result = tk.StringVar()
+        ttk.Label(f, textvariable=self.test_form_result, style="Body.TLabel", wraplength=520, justify="left").pack(anchor="w", pady=(10, 0))
+        row = ttk.Frame(f)
+        row.pack(fill="x", pady=(12, 0))
+        ttk.Button(row, text=tr("Prüfen und übernehmen"), style="Primary.TButton", command=self._test_form_check).pack(side="left")
+        ttk.Button(row, text=tr("Für testing/config.json kopieren"), command=self._test_form_copy).pack(side="left", padx=(8, 0))
+        ttk.Button(row, text=tr("Schließen"), command=win.destroy).pack(side="right")
+        if not self._test_form():
+            ttk.Button(row, text=tr("Stattdessen GitHub-Token …"), command=lambda: (win.destroy(), self._test_token_dialog())).pack(side="right", padx=(0, 8))
+
+    def _test_form_check(self):
+        form, sheet = self.test_form_var.get().strip(), self.test_sheet_var.get().strip()
+        rnd = self._test_store["round"]
+        self.test_form_result.set(tr("Prüfe …"))
+
+        def work():
+            info = form_info(form)
+            testers = read_sheet(sheet, rnd)
+            return info, testers
+
+        def done(res, err):
+            win = getattr(self, "_test_form_win", None)
+            if win is None or not win.winfo_exists():
+                return
+            if err:
+                self.test_form_result.set(str(err) if isinstance(err, FormError) else tr("Prüfen fehlgeschlagen: {0}", err))
+                return
+            info, testers = res
+            self.cfg["test_form"], self.cfg["test_sheet"] = form, sheet
+            save_config(self.cfg)
+            self._test_store["form"] = dict(info, url=form)
+            optional = [k for k in ("tester", "func", "result", "note") if k not in info["entries"]]
+            text = tr("Passt: das Formular hat {0} bekannte Fragen, die Tabelle {1} Tester.", len(info["entries"]), len(testers))
+            if optional:
+                text += " " + tr("Für eine lesbare Tabelle fehlen noch: {0}.", ", ".join(
+                    {"tester": "Tester", "func": "Funktion", "result": "Ergebnis", "note": "Beschreibung"}[k] for k in optional))
+            text += " " + tr("Damit alle Tester das Formular benutzen, die Links in testing/config.json im Repo eintragen.")
+            self.test_form_result.set(text)
+            self._test_login_label()
+            self.test_sync()
+        self.run_quiet(work, done)
+
+    def _test_form_copy(self):
+        import json
+        text = json.dumps({"form": self.test_form_var.get().strip(), "sheet": self.test_sheet_var.get().strip()}, ensure_ascii=False)[1:-1]
+        self.clipboard_clear()
+        self.clipboard_append(text)
+        self.set_status(tr("Kopiert: {0}", text))
 
     # ----- Tabelle -------------------------------------------------------------------------- #
     def test_export(self):
