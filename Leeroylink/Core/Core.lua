@@ -4,7 +4,7 @@ local C = LZ.C
 
 _G.Leeroylink = LZ
 LZ.addon = ADDON
-LZ.version = C.GetMetadata(ADDON, "Version") or "0.12.0"
+LZ.version = C.GetMetadata(ADDON, "Version") or "0.13.0"
 LZ.schema = 1
 LZ.lang = (type(GetLocale) == "function" and GetLocale() == "deDE") and "de" or "en"
 LZ.modules, LZ.moduleList, LZ.commands, LZ.helpLines = {}, {}, {}, {}
@@ -167,6 +167,27 @@ function LZ.HookTooltip(kind, fn)
 		return true
 	end
 	return false
+end
+
+----------------------------------------------------------------------
+-- Self-check: small counters about how this client behaves (AH mails, positions, quest log
+-- tabs, map APIs). Leeroyzan shows them on its Diagnose page; /lz selbsttest prints them.
+-- Every area starts over with a new Leeroylink version.
+----------------------------------------------------------------------
+function LZ.Check(area, key, n, info)
+	local g = LZ.gdb
+	if not g or type(area) ~= "string" then return end
+	if type(g.selfcheck) ~= "table" then g.selfcheck = {} end
+	local a = g.selfcheck[area]
+	if type(a) ~= "table" or a.ver ~= LZ.version then
+		a = { ver = LZ.version }
+		g.selfcheck[area] = a
+	end
+	if key then a[key] = (tonumber(a[key]) or 0) + (n or 1) end
+	if type(info) == "table" then
+		for k, v in pairs(info) do a[k] = v end
+	end
+	a.t = time()
 end
 
 ----------------------------------------------------------------------
@@ -529,12 +550,67 @@ LZ.coreCommands["minimap"] = function(rest)
 	LZ:Print(T("Minimap-Symbol: ", "Minimap button: ") .. (want and T("an", "on") or T("aus", "off")))
 end
 
+-- What the self-check has seen so far, as lines for the chat and for the window.
+function LZ:SelfCheckLines()
+	local sc = LZ.gdb and type(LZ.gdb.selfcheck) == "table" and LZ.gdb.selfcheck or {}
+	local lines = {}
+	local function n(a, k) return tonumber(a[k]) or 0 end
+	local m = sc.mail or {}
+	if n(m, "invoice") + n(m, "subject") + n(m, "missed") == 0 then
+		lines[#lines + 1] = T("AH-Post: noch keine abgeholt.", "AH mail: none taken yet.")
+	else
+		lines[#lines + 1] = string.format(T("AH-Post: %d über die Rechnung, %d über den Betreff erkannt, %d nicht erkannt.",
+			"AH mail: %d recognised by the invoice, %d by the subject, %d not recognised."), n(m, "invoice"), n(m, "subject"), n(m, "missed"))
+		if n(m, "missed") > 0 and m.lastSender then
+			lines[#lines + 1] = string.format(T("  zuletzt nicht erkannt: %s – „%s“", "  last one not recognised: %s – \"%s\""),
+				tostring(m.lastSender), tostring(m.lastSubject or ""))
+		end
+	end
+	if m.invoiceApi == false then
+		lines[#lines + 1] = T("  Das Spiel hat keine Rechnungen für AH-Post (GetInboxInvoiceInfo fehlt).", "  The game has no invoices for AH mail (GetInboxInvoiceInfo missing).")
+	end
+	local p = sc.map or {}
+	local total = n(p, "pos") + n(p, "nopos") + n(p, "nomap")
+	if total == 0 then
+		lines[#lines + 1] = T("Position: noch nicht geprüft.", "Position: not checked yet.")
+	else
+		lines[#lines + 1] = string.format(T("Position: %d von %d Abfragen mit Koordinaten (%d in Instanzen, %d ohne Karte).",
+			"Position: %d of %d looks with coordinates (%d in instances, %d without a map)."), n(p, "pos"), total + n(p, "inst"), n(p, "inst"), n(p, "nomap"))
+	end
+	local q = sc.questtab or {}
+	if n(q, "ok") + n(q, "off") + n(q, "unknown") == 0 then
+		lines[#lines + 1] = T("Questreihe-Reiter: noch nicht gezeigt.", "Quest chain tab: not shown yet.")
+	else
+		lines[#lines + 1] = string.format(T("Questreihe-Reiter: %d× im Bild, %d× außerhalb, %d× unbekannt (Fenster: %s).",
+			"Quest chain tab: %d× on screen, %d× outside, %d× unknown (windows: %s)."), n(q, "ok"), n(q, "off"), n(q, "unknown"), tostring(q.hosts or "-"))
+	end
+	local e = sc.explore or {}
+	if e.api == false then
+		lines[#lines + 1] = T("Erkundung: das Spiel gibt sie Addons nicht heraus.", "Exploration: the game does not tell addons.")
+	elseif n(e, "maps") > 0 then
+		lines[#lines + 1] = string.format(T("Erkundung: %d Karten gelesen.", "Exploration: %d maps read."), n(e, "maps"))
+	end
+	local w = sc.arrow or {}
+	if w.world ~= nil then
+		lines[#lines + 1] = string.format(T("Wegpunkt-Pfeil: Weltkoordinaten %s, Blickrichtung %s.", "Waypoint arrow: world coordinates %s, facing %s."),
+			w.world and T("ja", "yes") or T("nein (geschätzt)", "no (estimated)"), w.facing and T("ja", "yes") or T("nein", "no"))
+	end
+	return lines
+end
+
+LZ.coreCommands["selbsttest"] = function()
+	LZ:Print(T("Selbsttest (Leeroyzan zeigt ihn unter „Diagnose“):", "Self-check (Leeroyzan shows it under \"Diagnose\"):"))
+	for _, line in ipairs(LZ:SelfCheckLines()) do LZ:Print("  " .. line) end
+end
+LZ.coreCommands["selfcheck"] = LZ.coreCommands["selbsttest"]
+
 function LZ:ShowHelp()
 	LZ:Print("Leeroylink v" .. LZ.version)
 	LZ:Print("  /lz  -  " .. T("Fenster öffnen/schließen", "open/close window"))
 	LZ:Print("  /lz module  |  /lz modul <Name> an|aus  -  " .. T("Module verwalten", "manage modules"))
 	LZ:Print("  /lz sprache de|en  |  /lz minimap an|aus  |  /lz reload")
 	LZ:Print("  /lz banner  -  " .. T("Einblendung testen", "test a banner") .. "  |  /lz ui  -  " .. T("verwendete Blizzard-Vorlagen", "Blizzard templates in use"))
+	LZ:Print("  /lz selbsttest  -  " .. T("was Leeroylink über dieses Spiel herausgefunden hat", "what Leeroylink found out about this client"))
 	for _, h in ipairs(LZ.helpLines) do
 		LZ:Print("  /lz " .. h.usage .. "  -  " .. T(h.de, h.en))
 	end

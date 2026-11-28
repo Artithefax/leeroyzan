@@ -128,6 +128,14 @@ local function tick()
 	if rt.full then return end
 	local map, x, y = where()
 	local t = math.floor(time())
+	if x then
+		LZ.Check("map", "pos")
+	elseif map then
+		local inst = _G.IsInInstance and IsInInstance()
+		LZ.Check("map", inst and not isSecret(inst) and "inst" or "nopos")
+	else
+		LZ.Check("map", "nomap")
+	end
 	if not x then endPiece(); return end
 	local k = mode()
 	local seg = rt.seg
@@ -336,8 +344,53 @@ local function finishedQuests()
 	return table.concat(parts, ",")
 end
 
+----------------------------------------------------------------------
+-- Exploration: which parts of every zone this character has discovered (the same pieces the
+-- world map draws over its fog). Offsets are pixels of the 1002 x 668 map canvas; saved as
+-- "x,y,w,h;..." in 0..10000 of the map, "" for a zone with nothing discovered yet.
+----------------------------------------------------------------------
+local CANVAS_W, CANVAS_H = 1002, 668
+
+local function exploredPieces(id)
+	local E = _G.C_MapExplorationInfo
+	local ok, list = pcall(E.GetExploredMapTextures, id)
+	if not ok or type(list) ~= "table" then return nil end
+	local out = {}
+	for _, tex in ipairs(list) do
+		if type(tex) == "table" and type(tex.offsetX) == "number" and type(tex.textureWidth) == "number" then
+			local x, y = tex.offsetX / CANVAS_W, (tex.offsetY or 0) / CANVAS_H
+			local w, h = tex.textureWidth / CANVAS_W, (tex.textureHeight or 0) / CANVAS_H
+			if w > 0 and h > 0 then
+				out[#out + 1] = string.format("%d,%d,%d,%d", int4(x), int4(y), int4(w), int4(h))
+			end
+		end
+	end
+	return table.concat(out, ";")
+end
+
+local function exploration()
+	local E = _G.C_MapExplorationInfo
+	if not (E and E.GetExploredMapTextures) then
+		LZ.Check("explore", nil, nil, { api = false })
+		return nil
+	end
+	local idx = LZ.gdb.mapIndex
+	local maps, n = {}, 0
+	for id, e in pairs(type(idx) == "table" and type(idx.maps) == "table" and idx.maps or {}) do
+		if type(id) == "number" and type(e) == "table" and e.ty == 3 then
+			local pieces = exploredPieces(id)
+			if pieces then maps[id] = pieces; n = n + 1 end
+		end
+	end
+	LZ.Check("explore", nil, nil, { api = true, maps = n })
+	if n == 0 then return nil end
+	return { v = 1, t = math.floor(time()), maps = maps }
+end
+
 function mod:Export()
 	if not LZ.char then return end
+	local okE, ex = pcall(exploration)
+	if okE and ex then LZ.char.explored = ex end
 	local ok, list = pcall(questLog)
 	if ok then LZ.char.questLog = { t = math.floor(time()), list = list } end
 	local ok2, done = pcall(finishedQuests)

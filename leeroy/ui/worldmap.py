@@ -16,6 +16,7 @@ from ..mapdata import (
     parse_route, pin_title, quest_layer, read_questie_zone_maps, scaled_map_image, screenshot_for, session_pins,
     session_routes, way_command, zone_for_char,
 )
+from ..instances import register_instances
 from ..questdb import QuestDBError, load_questdb
 from ..reports import CLASS_NAMES, fmt_dur
 from ..sessions import load_sessions, link_signature
@@ -36,13 +37,15 @@ MAP_LAYERS = [
     ("shot", "Screenshots", "#c8ccca", "◉"),
     ("q_active", "Questziele", "#ffd100", "?"),
     ("q_avail", "Neue Quests", "#ffd100", "!"),
+    ("heat", "Heatmap", "#ff8c28", "▦"),
+    ("fog", "Erkundungsnebel", "#8aa0a8", "☁"),
 ]
 LAYER_OF_PIN = {"death": "death", "level": "level", "boss": "boss", "rare": "boss", "loot": "loot", "gather": "gather",
                 "found": "found", "qa": "quests", "qd": "quests", "shot": "shot"}
 PIN_GLYPH = {"death": "✝", "level": "▲", "boss": "☠", "rare": "★", "loot": "◆", "found": "⚑", "qa": "!", "qd": "?",
              "shot": "◉"}
 GATHER_GLYPH = {"herb": "✿", "mining": "⛏", "skinning": "✂", "fishing": "≈"}
-DEFAULT_LAYERS = {k: True for k, *_ in MAP_LAYERS}
+DEFAULT_LAYERS = {k: k not in ("heat", "fog") for k, *_ in MAP_LAYERS}
 ROUTE_COLORS = ["#e6bb70", "#4fc3d9", "#c77dff", "#7ddc6a", "#ff8a65", "#4a9cff", "#f06292", "#d6c37a"]
 QUEST_SPOT_COLORS = ["#ffd100", "#ff9f43", "#4fc3d9", "#c77dff", "#7ddc6a", "#f06292", "#4a9cff", "#e0e0e0"]
 DIFF_COLORS = {"gray": "#9d9d9d", "green": "#40c040", "yellow": "#ffd100", "orange": "#ff8040", "red": "#ff2020"}
@@ -136,6 +139,7 @@ class MapPage:
         gb.pack(side="left", padx=(8, 0))
         gb["menu"] = self._map_guide_menu(gb)
         self.map_guide_btn = gb
+        self._map_extras_bar(bar)
         se = ttk.Entry(bar, textvariable=self.map_search_var, width=16)
         se.pack(side="right", padx=(8, 4))
         se.bind("<Return>", lambda e: self.map_search())
@@ -186,6 +190,7 @@ class MapPage:
             cb = ttk.Checkbutton(row, text=tr(name), variable=self.map_layer_vars[key], command=self._map_layers_changed)
             cb.pack(side="left", fill="x", expand=True)
             self._map_layer_labels[key] = (cb, tr(name))
+        self._map_extras_layers(lbox)
         # Wiedergabe
         rbox = self._card_box(side, pady=(10, 0), title=tr("Weg abspielen"))
         self.map_replay_cb = ttk.Combobox(rbox, textvariable=self.map_replay_var, state="readonly")
@@ -197,6 +202,7 @@ class MapPage:
         self.map_play_btn.pack(side="left")
         self.map_replay_scale = ttk.Scale(rrow, from_=0, to=1000, orient="horizontal", command=self._map_replay_seek)
         self.map_replay_scale.pack(side="left", fill="x", expand=True, padx=(8, 0))
+        self._map_extras_side(side)
         # Auswahl
         dbox = self._card_box(side, pady=(10, 0), fill="both", expand=True, title=tr("Auswahl"))
         self.map_actions = ttk.Frame(dbox, style="Panel.TFrame")
@@ -394,7 +400,8 @@ class MapPage:
                 log.warning("Karte: QuestieDB: %s", e)
                 note = tr("QuestieDB konnte nicht gelesen werden: {0}", str(e)[:120])
             idx = ZoneIndex(state.get("mapIndex"), qz, state.get("zoneNames"))
-            return sessions, db, idx, note
+            instances = register_instances(idx, cur_lang())
+            return sessions, db, idx, note, instances
 
         def done(res, err):
             if seq != self._map_seq or (root, flavor) != (self.root_path, self.flavor):
@@ -404,8 +411,9 @@ class MapPage:
                 self.map_status_var.set(tr("Kartendaten konnten nicht geladen werden."))
                 self._map_loaded_key = None
                 return
-            self.map_sessions, self.map_db, self.map_idx, note = res
+            self.map_sessions, self.map_db, self.map_idx, note, instances = res
             self._map_db_note = note
+            self._map_extras_loaded(instances)
             self._map_fill_filters()
             self._map_fill_zones()
             ui = self.map_ui or int(self.cfg.get("map_zone") or 0)
@@ -597,6 +605,7 @@ class MapPage:
             self._map_load_image(ui)
         if self._map_guide:
             self._map_guide_list()
+        self._map_extras_show(ui)
 
     def _map_crumbs(self):
         idx, ui = self.map_idx, self.map_ui
@@ -696,7 +705,7 @@ class MapPage:
             if q["active"] or q["available"]:
                 parts.append(tr("{0} aktive, {1} verfügbare Quests", len(q["active"]), len(q["available"])))
         self.map_status_var.set("  ·  ".join(parts))
-        notes = [n for n in (self._map_img_note, L["quests"].get("note", "")) if n]
+        notes = [n for n in (self._map_img_note, L["quests"].get("note", ""), getattr(self, "_map_extra_note", "")) if n]
         self._map_hover_text("")
         self._map_notes = "   ".join(notes)
         self.map_info_var.set(self._map_notes)
@@ -822,9 +831,12 @@ class MapPage:
             return
         if self.map_idx.is_continent(self.map_ui):
             self._map_draw_continent()
+            self._map_draw_continent_over()
             self._map_draw_guide()
+            self._map_refresh_note()
             return
         self._map_draw_background()
+        self._map_draw_under()
         on = {k: v.get() for k, v in self.map_layer_vars.items()}
         L = self._map_layer
         rp = self._map_replay
@@ -842,6 +854,17 @@ class MapPage:
         self._map_draw_guide()
         self._map_draw_player()
         self._map_draw_highlights()
+        self._map_draw_over()
+        self._map_refresh_note()
+
+    def _map_refresh_note(self):
+        """Hinweise der Zusatz-Ebenen unter der Karte (ohne die Zeile beim Überfahren zu stören)."""
+        L = self._map_layer
+        notes = [n for n in (self._map_img_note, L["quests"].get("note", ""), getattr(self, "_map_extra_note", "")) if n]
+        new = "   ".join(notes)
+        if new != getattr(self, "_map_notes", ""):
+            self._map_notes = new
+            self.map_info_var.set(new)
 
     def _map_draw_background(self):
         cv, t = self.map_cv, THEME
@@ -1035,7 +1058,8 @@ class MapPage:
             hit = self._map_hit.get(item)
             if hit is None:
                 continue
-            rank = {"guide": 0, "pin": 0, "qend": 1, "qavail": 2, "player": 2, "qspot": 3, "zone": 4, "route": 5}.get(hit[0], 9)
+            rank = {"guide": 0, "pin": 0, "way": 0, "rstop": 0, "boss": 0, "qend": 1, "qavail": 2, "player": 2, "qspot": 3,
+                    "zone": 4, "route": 5}.get(hit[0], 9)
             if best is None or rank < best[0]:
                 best = (rank, hit)
         return best[1] if best else None
@@ -1094,6 +1118,9 @@ class MapPage:
         self.map_info_var.set(text or notes or tr("Mausrad: zoomen · Ziehen: verschieben · Rechtsklick: /way kopieren"))
 
     def _hit_title(self, hit) -> str:
+        extra = self._hit_title_extra(hit)
+        if extra is not None:
+            return extra
         kind = hit[0]
         if kind == "pin":
             return pin_title(hit[1])
@@ -1119,6 +1146,8 @@ class MapPage:
         if not (0 <= px <= 100 and 0 <= py <= 100):
             return
         m = tk.Menu(self, tearoff=False)
+        if self._map_can_way():
+            m.add_command(label=tr("Wegpunkt fürs Spiel setzen"), command=lambda: self.map_way_add(px, py))
         m.add_command(label=tr("{0} kopieren", way_command(px, py)), command=lambda: self._map_copy(way_command(px, py)))
         m.add_command(label=tr("Koordinaten kopieren ({0})", f"{px:.1f}, {py:.1f}"),
                       command=lambda: self._map_copy(f"{px:.1f}, {py:.1f}"))
@@ -1154,6 +1183,8 @@ class MapPage:
         self.map_actions.columnconfigure(1, weight=1)
 
     def _map_select(self, hit):
+        if self._map_select_extra(hit):
+            return
         self._map_sel = hit
         kind = hit[0]
         parts, acts = [], []
@@ -1231,6 +1262,7 @@ class MapPage:
             parts.append((f"{self.map_idx.name(self.map_ui)}  {x:.1f}, {y:.1f}\n", "title"))
             parts.append((way_command(x, y) + "\n", "mono"))
             acts.append((tr("/way kopieren"), lambda: self._map_copy(way_command(x, y))))
+        self._map_way_action(hit, acts)
         self._map_detail(parts, acts)
         self.map_redraw()
 

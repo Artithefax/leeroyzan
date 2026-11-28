@@ -94,6 +94,20 @@ local function sanitize(raw)
 		imp.sharedPrices = out
 	end
 
+	-- waypoints set in Leeroyzan: { at, name, list = { { m, x, y (0..100), n } } } -> x, y 0..1
+	local wp = raw.waypoints
+	if type(wp) == "table" and type(wp.list) == "table" then
+		local out = { at = tonumber(wp.at) or 0, name = str(wp.name, 80), list = {} }
+		for i = 1, math.min(#wp.list, 100) do
+			local e = wp.list[i]
+			local m, x, y = type(e) == "table" and tonumber(e.m), type(e) == "table" and tonumber(e.x), type(e) == "table" and tonumber(e.y)
+			if m and x and y and m > 0 and x >= 0 and x <= 100 and y >= 0 and y <= 100 then
+				out.list[#out.list + 1] = { m = m, x = x / 100, y = y / 100, n = str(e.n, 80) }
+			end
+		end
+		if #out.list > 0 then imp.waypoints = out end
+	end
+
 	imp.knownIssues = {}
 	if type(raw.knownIssues) == "table" then
 		for i = 1, math.min(#raw.knownIssues, 100) do

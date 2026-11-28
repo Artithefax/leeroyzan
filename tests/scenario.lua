@@ -572,7 +572,7 @@ check(okS and type(summary) == "string", "summary line: " .. tostring(summary))
 local UI, Skin = LZ.UI, LZ.Skin
 local okShow, errShow = pcall(UI.Show, UI)
 check(okShow and _G.LeeroylinkFrame and _G.LeeroylinkFrame.shown, "main window opens: " .. tostring(errShow))
-for i = 1, 6 do
+for i = 1, 7 do
 	local okTab, errTab = pcall(UI.SelectTab, UI, i)
 	check(okTab, "tab " .. i .. ": " .. tostring(errTab))
 end
@@ -584,7 +584,7 @@ for _, m in ipairs(LZ.moduleList) do
 		check(okR2 and type(rep) == "string", "report " .. m.name .. ": " .. tostring(rep))
 	end
 end
-check(pcall(UI.Show, UI, "settings") and UI.key == "settings" and UI.tab == 6, "settings page")
+check(pcall(UI.Show, UI, "settings") and UI.key == "settings" and UI.tab == 7, "settings page")
 check(pcall(LZ.coreCommands["sprache"], "en") and pcall(LZ.coreCommands["sprache"], "de"), "language switch with the window open")
 _G.LeeroylinkFrame:Hide()
 -- text on parchment: light colours become dark ink, colours keep their hue

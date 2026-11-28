@@ -163,12 +163,14 @@ class JobTests(unittest.TestCase):
         sent, waits = [], []
         mod = sys.modules[ap.discord_send.__module__]
         orig = ap.discord_send
-        ap.discord_send = lambda url, payload, sleep=None: sent.append(payload)
+        ap.discord_send = lambda url, payload, sleep=None, file=None: sent.append((payload, file))
         try:
             ap.send_messages(self.url, [{"a": 1}, {"b": 2}], sleep=waits.append)
+            ap.send_messages(self.url, [{"c": 3}, {"d": 4}], sleep=waits.append, file=("route.png", b"png"))
         finally:
             ap.discord_send = orig
-        self.assertEqual((len(sent), waits), (2, [1.0]))
+        self.assertEqual((len(sent), waits), (4, [1.0, 1.0]))
+        self.assertEqual([f for _, f in sent], [None, None, ("route.png", b"png"), None], "the picture goes with the first message")
         self.assertTrue(mod)
 
 

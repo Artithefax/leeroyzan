@@ -10,7 +10,7 @@ from ..i18n import cur_lang, tr
 from ..config import save_config
 from ..wow import clean_wow_text
 from ..reports import QUALITY_COLORS, fmt_int, fmt_pct, plural
-from ..linkdata import LOAD_REASONS, _norm_name, error_rows, load_problems
+from ..linkdata import LOAD_REASONS, _norm_name, error_rows, load_problems, selfcheck_rows
 from .theme import THEME
 
 
@@ -18,7 +18,8 @@ class DiagnosePage:
     """Teil des Hauptfensters (wird in App eingemischt)."""
 
     # --- Diagnose -------------------------------------------------------------------------- #
-    DIAG_VIEWS = [("errors", "Fehler"), ("load", "Ladeprobleme"), ("memory", "Speicher"), ("wish", "Wunschliste")]
+    DIAG_VIEWS = [("errors", "Fehler"), ("load", "Ladeprobleme"), ("memory", "Speicher"), ("wish", "Wunschliste"),
+                  ("check", "Selbsttest")]
 
     def _page_diagnose(self):
         page, head = self._page("diagnose", tr("Leeroylink"), tr("Diagnose aus dem Spiel"))
@@ -46,6 +47,7 @@ class DiagnosePage:
             "load": ((("addon", tr("Addon")), ("reason", tr("Grund"))), (200, 300), ("reason",)),
             "memory": ((("addon", tr("Addon")), ("mb", tr("Speicher")), ("share", tr("Anteil"))), (250, 120, 120), ("addon",)),
             "wish": ((("name", tr("Vorgemerkt")), ("when", tr("Seit")), ("state", tr("Status"))), (220, 120, 160), ("name",)),
+            "check": ((("area", tr("Bereich")), ("verdict", tr("Ergebnis"))), (190, 310), ("verdict",)),
         }
         for key, (cols, widths, stretch) in specs.items():
             frame, tv = self._list(left, cols, widths, stretch=stretch)
@@ -126,6 +128,13 @@ class DiagnosePage:
                 tv.insert("", "end", iid=f"r{i}", tags=("odd",) if i % 2 else (), values=(
                     m["name"], f"{m['kb'] / 1024:.1f} MB".replace(".", "," if cur_lang() == "de" else "."), fmt_pct(m["kb"], total)))
             self._diag_rows = rows
+        elif self.diag_view == "check":
+            rows = selfcheck_rows(st)
+            for i, r in enumerate(rows):
+                mark = {"ok": "✓ ", "warn": "⚠ ", "info": "· "}.get(r["status"], "")
+                tags = (("odd",) if i % 2 else ()) + (("update",) if r["status"] == "warn" else ("dim",) if r["status"] == "info" else ())
+                tv.insert("", "end", iid=f"r{i}", tags=tags, values=(r["label"], mark + r["verdict"]))
+            self._diag_rows = rows
         else:
             names = {_norm_name(a.name) for a in self.addons} | {_norm_name(a.title) for a in self.addons}
             rows = []
@@ -170,10 +179,34 @@ class DiagnosePage:
             self._diag_load(row, add, btns)
         elif view == "memory":
             self._diag_memory(st, row, add, btns)
+        elif view == "check":
+            self._diag_check(st, row, add)
         else:
             self._diag_wishlist(row, add, btns)
         self._set_text(self.diag_text, parts=P)
         self._diag_buttons(btns)
+
+    def _diag_check(self, st, row, add):
+        """Selbsttest: was Leeroylink im echten Spiel über AH-Post, Positionen, den Questreihe-Reiter usw. sieht."""
+        if row is None:
+            add(tr("Selbsttest im Spiel") + "\n", "title")
+            add(tr("Leeroylink prüft beim Spielen, ob das Spiel ihm alles verrät, was es braucht – AH-Post, Positionen, "
+                   "die Lage des Reiters am Questlog, die Erkundung und die Blickrichtung für den Pfeil. "
+                   "Im Spiel zeigt /lz selbsttest dasselbe.") + "\n\n", "dim")
+            if not st.get("selfcheck"):
+                add(tr("Noch keine Ergebnisse – dafür braucht es Leeroylink 0.13 oder neuer. Einmal spielen und ausloggen.") + "\n", "")
+                return
+            for r in self._diag_rows:
+                add(r["label"] + ": ", "hl")
+                add(r["verdict"] + "\n", {"ok": "ok", "warn": "warn"}.get(r["status"], "dim"))
+            return
+        add(row["label"] + "\n", "title")
+        add(row["verdict"] + "\n", {"ok": "ok", "warn": "warn"}.get(row["status"], "dim"))
+        for line in row["lines"]:
+            add(line + "\n", "")
+        if row["t"]:
+            add("\n" + tr("Zuletzt geprüft: {0} (Leeroylink {1})", datetime.fromtimestamp(row["t"]).strftime(tr("%d.%m.%Y  %H:%M")),
+                           row["ver"] or "?") + "\n", "dim")
 
     def _diag_errors_overview(self, st, add):
         """Lua-Fehler: Übersicht ohne Auswahl, dazu blockierte Aktionen."""

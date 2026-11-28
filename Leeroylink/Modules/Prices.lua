@@ -30,6 +30,10 @@ function mod:Record(itemID, unitPrice)
 	local e = LZ.gdb.prices[itemID]
 	if not e then e = { hist = {} }; LZ.gdb.prices[itemID] = e end
 	e.last, e.t = unitPrice, now
+	-- realm and faction of the auction house (Leeroyzan shares these prices with friends of the same realm)
+	e.r = LZ.realm
+	local ok, faction = pcall(UnitFactionGroup, "player")
+	if ok and type(faction) == "string" and faction ~= "" then e.f = faction end
 	local h = e.hist
 	local lastEntry = h[#h]
 	if lastEntry and (now - lastEntry.t) < SAME_ENTRY_WINDOW then

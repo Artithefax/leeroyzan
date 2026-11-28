@@ -241,12 +241,15 @@ def preview_messages(job: dict, cfg: dict, history: list[dict], chars: dict | No
     return out
 
 
-def send_messages(url: str, messages: list[dict], sleep=time.sleep) -> None:
-    """Nachrichten der Reihe nach senden (Discord erlaubt nur wenige pro Sekunde)."""
+def send_messages(url: str, messages: list[dict], sleep=time.sleep, file: tuple[str, bytes] | None = None) -> None:
+    """Nachrichten der Reihe nach senden (Discord erlaubt nur wenige pro Sekunde). file hängt an der ersten."""
     for i, msg in enumerate(messages):
         if i:
             sleep(1.0)
-        discord_send(url, msg, sleep=sleep)
+        if file and i == 0:
+            discord_send(url, msg, sleep=sleep, file=file)
+        else:
+            discord_send(url, msg, sleep=sleep)
 
 
 def mark_sent(cfg: dict, job: dict, session_ids: list[str] | None = None, period: str | None = None) -> None:

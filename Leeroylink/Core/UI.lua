@@ -14,13 +14,16 @@ local TABS = {
 	{ key = "overview", label = { "Übersicht", "Overview" } },
 	{ key = "session", label = { "Sitzung", "Session" }, mods = { "Session", "Map", "LootLog", "Screenshots" } },
 	{ key = "quests", label = { "Quests", "Quests" }, mods = { "QuestGuide", "Tasks", "Notes" } },
+	{ key = "travel", label = { "Unterwegs", "Travel" }, mods = { "Waypoints", "Guide" } },
 	{ key = "chars", label = { "Charaktere", "Characters" }, mods = { "Alts", "Recipes", "Prices", "LayerHop" } },
 	{ key = "addons", label = { "Addons", "Addons" }, mods = { "Updates", "ErrorLog", "LoadStatus", "Profiles", "Wishlist", "Memory" } },
 	{ key = "settings", label = { "Einstellungen", "Settings" }, mods = { "LeeroyMode", "Automation" } },
 }
 local tabOf = {}
+local ADDONS_TAB = 1
 for i, tab in ipairs(TABS) do
 	for _, m in ipairs(tab.mods or {}) do tabOf[m] = i end
+	if tab.key == "addons" then ADDONS_TAB = i end
 end
 
 -- pages of a tab: { key, label, mod }
@@ -28,7 +31,7 @@ local function tabPages(i)
 	local tab, out = TABS[i], {}
 	if tab.key == "settings" then out[1] = { key = "settings", label = T("Allgemein", "General") } end
 	for _, mod in ipairs(LZ.moduleList) do
-		if mod.Report and (tabOf[mod.name] or 5) == i then
+		if mod.Report and (tabOf[mod.name] or ADDONS_TAB) == i then
 			out[#out + 1] = { key = mod.name, label = P(mod.title), mod = mod, off = not mod.enabled }
 		end
 	end
@@ -130,7 +133,7 @@ local function overviewText()
 		if tab.mods then
 			local rows = {}
 			for _, mod in ipairs(LZ.moduleList) do
-				if (tabOf[mod.name] or 5) == i and (mod.Report or mod.Summary) then
+				if (tabOf[mod.name] or ADDONS_TAB) == i and (mod.Report or mod.Summary) then
 					local summary
 					if mod.enabled and mod.Summary then
 						local ok, s = pcall(mod.Summary, mod)
@@ -226,7 +229,7 @@ local function findTab(key)
 	if key == "overview" then return 1 end
 	if key == "settings" then return #TABS end
 	local mod = LZ.modules[key]
-	if mod then return tabOf[mod.name] or 5 end
+	if mod then return tabOf[mod.name] or ADDONS_TAB end
 	return nil
 end
 
