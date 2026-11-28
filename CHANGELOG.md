@@ -3,6 +3,17 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.9.0
+
+### New: Tests – a test plan for testers, synced through GitHub
+A new page **Tests** (under *Tools*) lists **88 test points** for all of Leeroyzan and Leeroylink – start, Play, addons, Discover, updates, sharing, sets, settings, Leeroylink in the game, sessions, Discord, characters, quests, auction house, builds, Wowhead, the map, travel in the game, diagnostics and the layer switch.
+- Every test point says **which function** it is about, **what to do** and **what should happen**, and what it needs (WoW, QuestieDB, a CurseForge key, a Discord webhook, Auctionator, a second player).
+- Per test point you note **whether it works** (works, partly, does not work, not tested) and **describe what happened**; your name and the date are added by themselves. *Save and next* moves on to the next point.
+- Filter by area, by what you have not tested yet, by points with errors or by points nobody has tested.
+- **Synced automatically:** sign in once with GitHub (*Sign in with GitHub* shows a code you confirm on github.com). Leeroyzan keeps one issue per test round in the Leeroyzan repository; every tester's results are a comment of their own there – a readable table for everybody on GitHub plus the data for Leeroyzan. Leeroyzan reads all testers' results when you open the page, every 10 minutes while it is open and a few seconds after you save a result, and writes yours. Without signing in you still see everybody else's results.
+- *Save as table* writes the whole plan with all results as a CSV file for Excel (ID, area, function, test, expected, needs, tester, date, result, description).
+- Your results are also kept locally (`Leeroyzan-Data\testing`), so testing works offline; a tester on two PCs keeps the newer result per point.
+
 ## 2.8.0
 
 This release also brings what was planned as 2.6.1 and 2.7.0 (auction house tooltips, WoW update before *Play*) – see the end of this section. Leeroylink is now **0.13**; Leeroyzan updates it by itself when WoW is closed.

@@ -34,6 +34,7 @@ One window, no pop-ups. A sidebar with the game version, the pages and a big **P
 | **Auction house** | Prices from Auctionator's database (scan the auction house in the game): current minimum price, 14-day average, change, quantity and a price chart per item; filter by name, category, quality and level, find bargains, items below vendor price and what your characters own (with its worth). |
 | **Builds** | Talent planner with the original trees from Wowhead (WoW Forever, Classic, TBC, Wrath): plan builds, load and create Wowhead talent calculator links, see the skill order by level, save builds. Save Wowhead guides for offline reading and open their talent builds in the planner. **Find builds:** type a class (*Schamane*, *Druide Tank*, *Krieger Leveling*) and get the Wowhead guides for it, sorted into leveling, dungeons & raids, PvP, gear and more, with their talent builds one click away. |
 | **Wowhead** | Search Wowhead while you type and see the details right in Leeroyzan: tooltip, quick facts (price, level, start and end of a quest …) and where it comes from – dropped by (with drop chance), sold by (with price), reward from, reagent for, an NPC's loot and abilities, what a mining node yields. Click an entry to look it up; open it in the browser, keep favorites. |
+| **Tests** | The test plan for testers: 88 test points for all of Leeroyzan and Leeroylink (function, test, expected result), your result with a description, tester and date – synced between all testers through an issue in this repository (see [Testing](#testing)). |
 | **Diagnostics** | Lua errors per addon and version (with one-click rollback), load problems and missing dependencies, memory ranking, wishlist from the game. |
 | **Share** | A guided page with four tasks: send addons (Discord, code, `.lzlist`, `.lzpack`), take over addons from a friend, send your AH prices, take over AH prices from friends. |
 | **Sets & backups** | Addon sets (switch groups of addons on/off) and WTF backups with restore. |
@@ -106,6 +107,17 @@ The **Guard** menu works like the guards in the cities, for every map: pick clas
 
 Where the data comes from: Leeroylink 0.9 records the position every few seconds (only while it changes) as compact text in the session, plus the quest log, the finished quest IDs and an index of the game's maps. Coordinates are the game's own (percent of the zone map), the same as Questie and Wowhead use; QuestieDB's own tables (`support/<flavor>/Zones`) translate between the game's map IDs and the area IDs of Questie and Wowhead – WoW Forever has its own. Map images are downloaded from Wowhead once per zone into `Leeroyzan-Data\wowhead\img`; zones without an image are drawn as a grid.
 
+## Testing
+
+The **Tests** page is for people who test Leeroyzan before or after a release. It lists test points for every part of Leeroyzan and Leeroylink – the function, what to do, what should happen and what it needs. Testers note per point whether the function does what it should, with a short description; their name and the date are added automatically. *Save as table* exports the plan with all results as CSV.
+
+**Sync:** each test round (by default the major and minor version, e.g. `2.9`) has an issue *Leeroyzan-Test 2.9* in this repository. Every tester's Leeroyzan keeps exactly one comment there with that tester's results – a readable table plus a JSON block – and reads everybody else's. Reading works without signing in; to write, a tester signs in once with GitHub:
+
+- **Sign in with a code (recommended):** needs a GitHub App with the *device flow* – create it once under *GitHub → Settings → Developer settings → GitHub Apps → New GitHub App*: any name, homepage `https://github.com/Artithefax/leeroyzan`, *Webhook* off, *Enable Device Flow* on, *Expire user authorization tokens* off, repository permission **Issues: Read and write**, *Only on this account*. Then *Install App* on this repository and put its **Client ID** into [`testing/config.json`](testing/config.json) – Leeroyzan reads it from there, no new release needed. The client ID is public; there is no secret in Leeroyzan. Tokens only reach the issues of repositories the app is installed on.
+- **Without the app:** a tester can paste a classic personal access token with the `public_repo` scope instead.
+
+`testing/config.json` can also set the round (`"round": "2.9"`), so testers on different patch versions test together, and pin the issue of the round (`"issue": 123`). The sign-in token is stored encrypted like the other keys.
+
 ## Discord
 
 Everything Discord lives in *Settings → Discord*. Leeroyzan needs no bot and no token.
@@ -154,6 +166,7 @@ ruff check .
 - `tests/test_discordshare.py` checks the Discord posts (builds, guides, Wowhead, quests, characters, addon lists) against Discord's limits and clicks every *Discord ↗* button in the window; `tests/test_presence.py` talks to a stand-in for the Discord app.
 - `tests/test_statistics.py` checks the statistics building blocks, templates, play days and calendar weeks and the schedule of the Discord post jobs; `tests/test_ahshare.py` the AH price files, merging by timestamp, the auction house rows and the tooltip in Leeroylink.
 - `tests/test_gui.py` opens the window in every layout and language and shows every page (on Linux: `xvfb-run -a python -m unittest tests.test_gui`).
+- `tests/test_testing.py` checks the test plan: catalog, results, the GitHub comment and its data block, the CSV table, two testers syncing through a stand-in GitHub, the sign-in with a code, and the page itself.
 - `tests/test_travel.py` runs Leeroylink 0.13 in a stand-in game: waypoints from Leeroyzan's Data.lua with the arrow and world map pins, the guards menu with Leeroyzan's Guide.lua, exploration, the self-check and AH prices with their realm – and reads the saved variables back.
 - `tests/test_mapplus.py` checks the quest route, heat map and fog, the farming planner, instance bosses and kill history, the PNG route picture for Discord, the guards data and own prices when sharing.
 - `tests/test_worldmap.py` checks the map: routes and places from the scenario, zone tables, map images, the quest layer (with a small stand-in for QuestieDB), the search and the page itself (zoom, replay, overview, search).

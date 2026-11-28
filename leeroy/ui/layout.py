@@ -20,11 +20,11 @@ class LayoutMixin:
     # ----- Aufbau ---------------------------------------------------------- #
     PAGES = [("addons", "Meine Addons"), ("discover", "Entdecken"), ("updates", "Updates"), ("share", "Teilen"),
              ("sessions", "Leeroylink"), ("map", "Karte"), ("characters", "Charaktere"), ("quests", "Quests"), ("auction", "Auktionshaus"), ("builds", "Builds"), ("wowhead", "Wowhead"), ("diagnose", "Diagnose"),
-             ("sets", "Sets & Backups"), ("settings", "Einstellungen")]
+             ("tests", "Tests"), ("sets", "Sets & Backups"), ("settings", "Einstellungen")]
     # „Teilen“ steht bei den Addons direkt unter „Updates“ – dort sucht man es (Addons schicken und übernehmen)
     NAV_GROUPS = [("Addons", ("addons", "discover", "updates", "share")),
                   ("Im Spiel", ("sessions", "map", "characters", "quests", "auction", "builds", "wowhead")),
-                  ("Werkzeuge", ("diagnose", "sets", "settings"))]
+                  ("Werkzeuge", ("diagnose", "tests", "sets", "settings"))]
     TREE_SHOWN = ("status", "name", "version", "source", "update")
 
     def _build_ui(self):
@@ -205,6 +205,7 @@ class LayoutMixin:
         self._page_builds()
         self._page_wowhead()
         self._page_diagnose()
+        self._page_tests()
         self._page_share()
         self._page_sets()
         self._page_settings()

@@ -60,7 +60,7 @@ def write_config(layout: str, language: str) -> None:
     cfg_dir.mkdir(parents=True, exist_ok=True)
     (cfg_dir / "config.json").write_text(json.dumps({
         "wow_root": str(make_wow()), "flavor": "_forever_", "language": language, "layout": layout,
-        "check_on_start": False, "self_update_mode": "off"}), encoding="utf-8")
+        "check_on_start": False, "self_update_mode": "off", "test_autosync": False}), encoding="utf-8")
 
 
 @unittest.skipUnless(HAS_DISPLAY, "needs tkinter and a display")
