@@ -1,6 +1,7 @@
--- Prices: records auction house prices whenever you browse the AH and shows the
--- last price and a 30-day average in item tooltips. Both the modern
--- C_AuctionHouse API and the classic list API are supported (best effort).
+-- Prices: records auction house prices whenever you browse the AH and shows them in item tooltips.
+-- Both the modern C_AuctionHouse API and the classic list API are supported (best effort).
+-- With the Auction module on, the tooltip shows what LZ.AH knows (prices from Leeroyzan, Ø of 14 days,
+-- trend, vendor price, value of the stack); without it the last price and a 30-day average.
 local ADDON, LZ = ...
 local T, P, C = LZ.T, LZ.P, LZ.C
 
@@ -156,6 +157,16 @@ local function onItemTooltip(tooltip, data)
 		itemID = LZ.ItemID(link)
 	end
 	if not itemID then return end
+	-- with the Auction module: price, source, Ø14, trend and vendor price (prices from Leeroyzan and own scans)
+	local AH, Auction = LZ.AH, LZ.modules.Auction
+	if AH and Auction and Auction.enabled then
+		local info = AH:Info(itemID)
+		if not info then return end
+		local lines = AH:TooltipLines(info)
+		for _, l in ipairs(lines) do tooltip:AddLine(l, 0.9, 0.8, 0.4) end
+		if #lines > 0 and tooltip.Show then tooltip:Show() end
+		return
+	end
 	local e = LZ.gdb.prices[itemID]
 	local sp, st, by = mod:Shared(itemID)
 	local line

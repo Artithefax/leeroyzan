@@ -31,7 +31,7 @@ UnitGUID UnitIsAFK UnitIsDead UnitIsDeadOrGhost UnitIsPlayer UnitIsTapDenied Uni
 UnitRace UnitXP UnitXPMax
 ButtonFrameTemplate_HideButtonBar GetMaterialTextColors PanelTemplates_SetNumTabs PanelTemplates_SetTab
 PanelTemplates_TabResize PlaySound""".split())
-OWN = {"LeeroylinkImport", "LeeroylinkQuests", "LeeroylinkGuide"}   # Data.lua (Leeroyzan), Quest- und Wachposten-Daten
+OWN = {"LeeroylinkImport", "LeeroylinkQuests", "LeeroylinkGuide", "LeeroylinkAH"}   # Data.lua (Leeroyzan), Quest-, Wachposten- und AH-Daten
 SETTERS = {"Data.lua": {"LeeroylinkImport"}}            # nur diese Dateien dürfen globale Variablen anlegen
 
 

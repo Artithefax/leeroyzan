@@ -3,6 +3,22 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.10.0
+
+Leeroylink is now **0.14**; Leeroyzan updates it by itself when WoW is closed.
+
+### New: the auction house in the game – without Auctionator loaded
+Leeroyzan now writes the prices it knows into the small load-on-demand addon **Leeroylink_Prices**: Auctionator's saved prices (Auctionator only has to have scanned once – it does not have to be loaded in the game any more) and the prices friends shared. Leeroylink loads them a few seconds after login; the prices Leeroylink records itself while you browse come on top, and the newer one counts.
+- **Tooltip:** AH price with its age and source (Auctionator, a friend, your own scan), the **Ø of 14 days**, the **trend** in percent and the **vendor price**; for a stack in your bags also what the **whole stack** is worth at the AH and at the vendor.
+- **Price list** – `/lz ah [search]` or *Auction house* on the *Characters* tab: search by name, filter by **category, quality and level**, views **Bargains** (20 % or more under the Ø14), **Below vendor** and **My items** (what all your characters carry in bags and bank, with its worth). The selected item shows price, source, vendor price, who has it and a chart of its **last 14 days**. Shift+click links it into chat; *Search the AH* searches it while the auction house is open. `/lz ah bargains` and `/lz ah owned` open the views directly.
+- **Help at the auction house:** a panel beside it lists the **bargains of the current search** – offers far under the Ø14 or below vendor price, the latter first – and marks them green in the auction list with the percentage. Put something into the sell slot and Leeroylink **suggests a price** (1 copper under the cheapest current offer, else the Ø14, never under 70 % of it) and warns when the vendor pays more after the 5 % cut; *Enter price* fills bid and buyout, per unit or per stack as the window is set.
+- **Selling help at vendors:** a panel beside the vendor lists the bag items that bring clearly more at the auction house (with the extra money after the cut) and those the vendor pays as much or more for, plus gray junk. A click sells that stack, Shift+click every stack of it – only entries of the vendor group can be sold from the list.
+- Each helper can be switched off in Leeroylink under *Settings → General → Extras → Auction house*; with the module off the tooltip shows your own last price as before.
+- The self-check notes which auction house window your client uses and how the helpers were used, so problems can be found from the *Diagnose* page.
+
+### Tests
+- **Six new test points** for the auction house in the game (auction-05 to auction-10) – now 94 in all.
+
 ## 2.9.0
 
 ### New: Tests – a test plan for testers, synced automatically

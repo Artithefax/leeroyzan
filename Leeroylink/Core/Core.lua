@@ -4,7 +4,7 @@ local C = LZ.C
 
 _G.Leeroylink = LZ
 LZ.addon = ADDON
-LZ.version = C.GetMetadata(ADDON, "Version") or "0.13.0"
+LZ.version = C.GetMetadata(ADDON, "Version") or "0.14.0"
 LZ.schema = 1
 LZ.lang = (type(GetLocale) == "function" and GetLocale() == "deDE") and "de" or "en"
 LZ.modules, LZ.moduleList, LZ.commands, LZ.helpLines = {}, {}, {}, {}
@@ -594,6 +594,17 @@ function LZ:SelfCheckLines()
 	if w.world ~= nil then
 		lines[#lines + 1] = string.format(T("Wegpunkt-Pfeil: Weltkoordinaten %s, Blickrichtung %s.", "Waypoint arrow: world coordinates %s, facing %s."),
 			w.world and T("ja", "yes") or T("nein (geschätzt)", "no (estimated)"), w.facing and T("ja", "yes") or T("nein", "no"))
+	end
+	local ah = sc.ah or {}
+	if n(ah, "loaded") > 0 then
+		lines[#lines + 1] = string.format(T("Auktionshaus: %d Preise aus Leeroyzan geladen.", "Auction house: %d prices from Leeroyzan loaded."), n(ah, "items"))
+	elseif n(ah, "notLoaded") > 0 then
+		lines[#lines + 1] = string.format(T("Auktionshaus: keine Preise aus Leeroyzan (%s).", "Auction house: no prices from Leeroyzan (%s)."), tostring(ah.reason or "?"))
+	end
+	if n(ah, "legacy") + n(ah, "modern") + n(ah, "unknownFrame") > 0 then
+		lines[#lines + 1] = string.format(T("  Fenster: klassisch %d×, modern %d×, unbekannt %d× – %d Suchen, %d× Preis eingetragen.",
+			"  Window: classic %d×, modern %d×, unknown %d× – %d searches, price entered %d×."),
+			n(ah, "legacy"), n(ah, "modern"), n(ah, "unknownFrame"), n(ah, "searches"), n(ah, "applied"))
 	end
 	return lines
 end

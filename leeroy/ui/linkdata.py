@@ -10,6 +10,7 @@ from ..i18n import tr
 from ..config import log, save_config
 from ..ahshare import game_prices, load_shared
 from ..linkdata import LINK_SCHEMA, _norm_name, error_rows, notes_lines, write_link_data
+from ..ahgame import write_ah_data
 from ..guidedata import write_guide_data
 from ..questdb import ensure_reward_data, write_quest_data
 from ..waypoints import ways_payload
@@ -81,6 +82,7 @@ class LinkDataMixin:
             zn, fn = dict(self.link_state.get("zoneNames", {})), dict(self.link_state.get("factionNames", {}))
             names, on, token = dict(self.link_state.get("items", {})), self.quest_guide_on(), self.cfg.get("github_token", "")
             mi = dict(self.link_state.get("mapIndex") or {})
+            state, days = dict(self.link_state), self.ah_shared_days()
 
             def work():
                 cm = ensure_reward_data(flavor, token) if on else None
@@ -89,18 +91,24 @@ class LinkDataMixin:
                     guide = write_guide_data(root, flavor, mi, zn)
                 except (OSError, ValueError) as e:          # Wachposten im Spiel sind ein Zusatz
                     guide = f"error: {e}"
-                return res, guide
+                try:
+                    ah = write_ah_data(root, flavor, state, days)
+                except (OSError, ValueError, KeyError, TypeError) as e:     # AH-Preise im Spiel ebenso
+                    ah = f"error: {e}"
+                return res, guide, ah
 
             def done(res, err):
                 self._quest_write_running = False
                 if err:
                     log.warning("Quests.lua für Leeroylink: %s", err)
                     return
-                quests, guide = res
+                quests, guide, ah = res
                 if quests in ("written", "off"):
                     log.info("Quests.lua für Leeroylink: %s (%s)", quests, flavor)
                 if guide == "written" or str(guide).startswith("error"):
                     log.info("Guide.lua für Leeroylink: %s (%s)", guide, flavor)
+                if ah == "written" or str(ah).startswith("error"):
+                    log.info("Prices.lua für Leeroylink: %s (%s)", ah, flavor)
             self.run_quiet(work, done)
 
     def _link_state_changed(self):
