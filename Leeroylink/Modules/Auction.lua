@@ -1585,7 +1585,7 @@ local VIEW_WORDS = { ["schnäppchen"] = "bargain", schnaeppchen = "bargain", bar
 
 mod:Command({ "ah", "auktion", "auction" }, function(self, rest)
 	rest = LZ.Trim(rest)
-	local view = VIEW_WORDS[lower(rest)]
+	local view = VIEW_WORDS[rest] or VIEW_WORDS[lower(rest)]     -- as typed first: lower() may change umlauts
 	if view then self:OpenWindow(view, "")
 	elseif rest ~= "" then self:OpenWindow("all", (rest:gsub("|c%x+|Hitem:%d+[^|]*|h%[(.-)%]|h|r", "%1")))
 	else self:ToggleWindow() end
