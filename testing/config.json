@@ -1,0 +1,5 @@
+{
+  "_info": "Leeroyzan liest diese Datei auf der Seite Tests. client_id = Client-ID der GitHub-App mit Device Flow (leer = Anmeldung per eigenem Token). round = Testrunde, z. B. \"2.9\" (leer = Haupt- und Nebennummer der Leeroyzan-Version). issue = Nummer des Issues der Runde (optional, sonst sucht Leeroyzan es am Titel).",
+  "client_id": "",
+  "round": ""
+}
