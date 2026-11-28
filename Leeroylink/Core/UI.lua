@@ -15,7 +15,7 @@ local TABS = {
 	{ key = "session", label = { "Sitzung", "Session" }, mods = { "Session", "Map", "LootLog", "Screenshots" } },
 	{ key = "quests", label = { "Quests", "Quests" }, mods = { "QuestGuide", "Tasks", "Notes" } },
 	{ key = "travel", label = { "Unterwegs", "Travel" }, mods = { "Waypoints", "Guide" } },
-	{ key = "chars", label = { "Charaktere", "Characters" }, mods = { "Alts", "Recipes", "Prices", "LayerHop" } },
+	{ key = "chars", label = { "Charaktere", "Characters" }, mods = { "Alts", "Recipes", "Prices", "Auction", "LayerHop" } },
 	{ key = "addons", label = { "Addons", "Addons" }, mods = { "Updates", "ErrorLog", "LoadStatus", "Profiles", "Wishlist", "Memory" } },
 	{ key = "settings", label = { "Einstellungen", "Settings" }, mods = { "LeeroyMode", "Automation" } },
 }

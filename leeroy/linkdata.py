@@ -385,7 +385,8 @@ def load_problems(state: dict) -> list[dict]:
 
 # ----- Selbsttest aus dem Spiel ---------------------------------------------------------- #
 SELFCHECK_AREAS = [("mail", "AH-Erlöse"), ("map", "Wege und Orte"), ("questtab", "Reiter „Questreihe“"),
-                   ("explore", "Erkundungsnebel"), ("arrow", "Wegpunkt-Pfeil")]
+                   ("explore", "Erkundungsnebel"), ("arrow", "Wegpunkt-Pfeil"), ("ah", "Auktionshaus im Spiel")]
+AH_WINDOWS = {"legacy": "klassisch", "modern": "modern", "unknownFrame": "unbekannt"}
 
 
 def selfcheck_rows(state: dict) -> list[dict]:
@@ -449,6 +450,26 @@ def selfcheck_rows(state: dict) -> list[dict]:
             else:
                 status, verdict = "info", tr("Noch nicht gelesen")
                 lines.append(tr("Leeroylink liest die Erkundung beim Ausloggen."))
+        elif key == "ah":
+            reason = str(a.get("reason") or "")
+            if n("loaded"):
+                status, verdict = "ok", (tr("{0} Preise aus Leeroyzan", n("items")) if n("items") else tr("Preise aus Leeroyzan geladen"))
+                if a.get("realm"):
+                    lines.append(tr("Realm: {0}", a.get("realm")))
+            elif n("notLoaded") and reason and reason != "MISSING":
+                status, verdict = "warn", tr("Preise nicht geladen")
+                lines.append(tr("Das Spiel hat Leeroylink_Prices nicht geladen ({0}) – in der Addon-Liste des Spiels einschalten.", reason))
+            elif n("notLoaded"):
+                status, verdict = "info", tr("Noch keine Preise aus Leeroyzan")
+                lines.append(tr("Leeroyzan schreibt sie, sobald es Auctionator-Daten oder geteilte Preise gibt; bis dahin zählen nur eigene Scans."))
+            else:
+                status, verdict = "info", tr("Noch nicht benutzt")
+            seen = [f"{tr(AH_WINDOWS[k])} {n(k)}×" for k in AH_WINDOWS if n(k)]
+            if seen:
+                lines.append(tr("Auktionshaus-Fenster: {0}", ", ".join(seen)))
+            if n("searches") + n("applied") + n("merchant") + n("window"):
+                lines.append(tr("{0} Suchen ausgewertet, {1}× Preis eingetragen, {2}× Händlerhilfe, {3}× Preisliste.",
+                                n("searches"), n("applied"), n("merchant"), n("window")))
         else:
             if "world" not in a:
                 status, verdict = "info", tr("Noch nicht benutzt")
