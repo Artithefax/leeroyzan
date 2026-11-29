@@ -3,6 +3,12 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.9.1
+
+### Fixed: auction house prices from Auctionator 357 were not read
+- Auctionator 357 saves the prices of a realm in several parts (up to 5,000 items each) instead of one block. Leeroyzan could not read that, so the *Auction house* page only showed prices shared by friends, never your own new scans, and *Send AH prices* had nothing new to send.
+- Leeroyzan now reads the new format and the old one. Nothing is lost: everything Auctionator has saved shows up again – open the *Auction house* page or click *Rescan*.
+
 ## 2.9.0
 
 ### New: Tests – a test plan for testers, synced automatically

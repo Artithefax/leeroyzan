@@ -70,24 +70,28 @@ def _lua_bytes(buf: bytes, i: int) -> tuple[bytes, int]:
 
 
 def _lua_table_entries(buf: bytes, start: int):
-    """Die Einträge einer Lua-Tabelle (oberste Ebene) ab buf[start] == '{': (Schlüssel, Rohwert)."""
+    """Die Einträge einer Lua-Tabelle (oberste Ebene) ab buf[start] == '{': (Schlüssel, Rohwert).
+    Einträge ohne Schlüssel (Listen) bekommen ihre Nummer 1, 2, … als Schlüssel (int)."""
     i = start + 1
     n = len(buf)
+    pos = 0
     while i < n:
         while i < n and buf[i] in b" \t\r\n,":
             i += 1
         if i >= n or buf[i] == 0x7D:                        # }
             return
-        if buf[i:i + 2] != b"[\"" and buf[i:i + 1] != b"[":
-            raise LuaParseError("key expected")
-        if buf[i + 1:i + 2] == b'"':
+        if buf[i] != 0x5B:                                  # kein [Schlüssel] → Listeneintrag
+            pos += 1
+            key = pos
+        elif buf[i + 1:i + 2] == b'"':
             key, i = _lua_bytes(buf, i + 1)
             key = key.decode("utf-8", "replace")
         else:
             j = buf.index(b"]", i)
             key = buf[i + 1:j].decode("ascii", "replace")
             i = j
-        i = buf.index(b"=", i) + 1
+        if not isinstance(key, int):
+            i = buf.index(b"=", i) + 1
         while buf[i] in b" \t":
             i += 1
         if buf[i] == 0x22:
@@ -122,6 +126,28 @@ def _auc_days(v) -> dict[int, int]:
     return {}
 
 
+def _auc_chunked(table: bytes) -> dict | None:
+    """Auctionator ab Version 357: ein Realm ist eine Tabelle aus CBOR-Teilen (je höchstens 5000 Gegenstände)
+    plus ["serialized"] = true. Gibt die zusammengesetzten Einträge zurück, None bei einer gewöhnlichen Lua-Tabelle."""
+    parts = [v for k, v in _lua_table_entries(table, 0) if isinstance(k, int) and isinstance(v, bytes)]
+    if not parts:
+        return None
+    out: dict | None = {}
+    try:
+        for p in parts:                                        # jeder Teil eine eigene CBOR-Tabelle
+            d = cbor_decode(p)
+            if not isinstance(d, dict):
+                raise ValueError("CBOR-Teil ist keine Tabelle")
+            out.update(d)
+    except (QuestDBError, IndexError, struct.error, ValueError):
+        out = None
+    if out is None:
+        out = cbor_decode(b"".join(parts))                     # falls ein Block auf mehrere Teile verteilt ist
+        if not isinstance(out, dict):
+            raise ValueError("CBOR ist keine Tabelle")
+    return out
+
+
 def read_auctionator(path: Path) -> dict:
     """{"realms": {Realm: {Schlüssel: Eintrag}}, "vendor": {ID: Händlerpreis}, "version": n}"""
     raw = path.read_bytes()
@@ -138,10 +164,12 @@ def read_auctionator(path: Path) -> dict:
                     data = cbor_decode(val)
                 except (QuestDBError, IndexError, struct.error, ValueError) as e:
                     log.warning("Auctionator %s: %s", key, e)
-            elif isinstance(val, tuple):                       # ältere Versionen: Lua-Tabelle
+            elif isinstance(val, tuple):
                 try:
-                    data = parse_lua_savedvariables("X = " + val[1].decode("utf-8", "replace")).get("X")
-                except LuaParseError as e:
+                    data = _auc_chunked(val[1])
+                    if data is None:                           # ältere Versionen: Lua-Tabelle
+                        data = parse_lua_savedvariables("X = " + val[1].decode("utf-8", "replace")).get("X")
+                except (LuaParseError, QuestDBError, IndexError, struct.error, ValueError) as e:
                     log.warning("Auctionator %s: %s", key, e)
             if isinstance(data, dict):
                 entries = {str(k): v for k, v in data.items() if isinstance(v, dict) and "m" in v}
