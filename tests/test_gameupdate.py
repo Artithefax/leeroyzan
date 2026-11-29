@@ -99,6 +99,25 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(b, {"product": "wow_forever", "region": "eu", "build": "bbbb2222",
                              "version": "1.60.2.60200", "locale": "deDE"})
 
+    def test_forever_is_wowf_in_build_info(self):
+        """Battle.net nennt WoW Forever in .build.info „wowf“ (echte Datei, Nov 2026) – Version und Update-Prüfung
+        müssen die Zeile trotzdem finden, auch ohne .flavor.info."""
+        from leeroy.wow import read_game_version
+        root = make_root("wowf", [build_row("eu", "1", "505802ef", "12.1.5.70961", "wow"),
+                                  build_row("eu", "1", "1565bb08", "5.5.4.71089", "wow_classic"),
+                                  build_row("eu", "1", "7a16deca", "1.60.1.71139", "wowf")])
+        self.assertEqual(read_game_version(str(root), "_forever_"), ("1.60.1", 16001))
+        self.assertEqual(read_game_version(str(root), "_retail_"), ("12.1.5", 120105))
+        self.assertEqual(read_game_version(str(root), "_classic_"), ("5.5.4", 50504))
+        self.assertEqual(gu.product_code(str(root), "_forever_"), "wowf")
+        b = gu.local_build(str(root), "_forever_")
+        self.assertEqual((b["product"], b["build"], b["version"]), ("wowf", "7a16deca", "1.60.1.71139"))
+        # .flavor.info hat Vorrang
+        root = make_root("wowf2", [build_row(product="wowf"), build_row(version="9.9.9.1", product="wow_forever")],
+                         flavor_info="Product Flavor!STRING:0\nwow_forever\n")
+        self.assertEqual(read_game_version(str(root), "_forever_"), ("9.9.9", 90909))
+        self.assertEqual(gu.product_code(str(root), "_forever_"), "wow_forever")
+
     def test_local_build_missing(self):
         self.assertIsNone(gu.local_build(str(TMP / "nowhere"), "_forever_"))
         root = make_root("lb2", [build_row(product="wow_classic")])
