@@ -69,6 +69,34 @@ def flavor_product(flavor: str) -> str:
     return "wow" if n == "retail" else f"wow_{n}"
 
 
+# Produktnamen, die Battle.net anders vergibt, als der Ordnername vermuten lässt (Zeile „Product“ in .build.info).
+PRODUCT_ALIASES = {"forever": ("wowf",)}
+
+
+def flavor_info_product(root: str, flavor: str) -> str | None:
+    """Produktname aus <WoW-Ordner>/<_flavor_>/.flavor.info (schreibt die Battle.net-App), sonst None."""
+    try:
+        text = (Path(root) / flavor / ".flavor.info").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or "!" in line or line.startswith("#"):
+            continue
+        for v in line.split("|"):
+            if re.fullmatch(r"[a-z0-9_]+", v.strip()):
+                return v.strip()
+    return None
+
+
+def flavor_products(root: str, flavor: str) -> list[str]:
+    """Mögliche Produktnamen dieser Spielversion, der wahrscheinlichste zuerst:
+    .flavor.info, bekannte Sondernamen (WoW Forever = wowf), dann der aus dem Ordnernamen geratene."""
+    out = [flavor_info_product(root, flavor) or "", *PRODUCT_ALIASES.get(flavor.strip("_").lower(), ()),
+           flavor_product(flavor)]
+    return [p for i, p in enumerate(out) if p and p not in out[:i]]
+
+
 def read_game_version(root: str, flavor: str) -> tuple[str, int] | None:
     """Liest Spielversion und Interface-Nummer aus der .build.info (z. B. 1.15.8 -> 11508)."""
     info = Path(root) / ".build.info"
@@ -82,15 +110,16 @@ def read_game_version(root: str, flavor: str) -> tuple[str, int] | None:
     if "version" not in cols or "product" not in cols:
         return None
     iv, ip = cols.index("version"), cols.index("product")
-    want = flavor_product(flavor)
-    for line in lines[1:]:
-        vals = line.split("|")
-        if len(vals) <= max(iv, ip) or vals[ip].strip().lower() != want:
-            continue
-        m = re.match(r"(\d+)\.(\d+)\.(\d+)", vals[iv].strip())
-        if m:
-            a, b, c = (int(x) for x in m.groups())
-            return f"{a}.{b}.{c}", a * 10000 + b * 100 + c
+    ia = cols.index("active") if "active" in cols else None
+    rows = [l.split("|") for l in lines[1:]]
+    for want in flavor_products(root, flavor):
+        hits = [v for v in rows if len(v) > max(iv, ip) and v[ip].strip().lower() == want]
+        hits.sort(key=lambda v: ia is not None and len(v) > ia and v[ia].strip() == "1", reverse=True)
+        for vals in hits:
+            m = re.match(r"(\d+)\.(\d+)\.(\d+)", vals[iv].strip())
+            if m:
+                a, b, c = (int(x) for x in m.groups())
+                return f"{a}.{b}.{c}", a * 10000 + b * 100 + c
     return None
 
 

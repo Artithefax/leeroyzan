@@ -3,6 +3,12 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.9.2
+
+### Fixed: "Game version unknown" and no WoW update check for WoW Forever
+- The Battle.net app lists WoW Forever as `wowf` in `.build.info`, not as `wow_forever`. Leeroyzan only looked for the latter, so it showed *Game version unknown*, could not check addons against the game's interface number, and the WoW update check before *Play* always ended in "unknown".
+- Leeroyzan now takes the product name from `.flavor.info` first, knows `wowf`, and falls back to the name guessed from the folder. With several rows for the same product, the active one wins.
+
 ## 2.9.1
 
 ### Fixed: auction house prices from Auctionator 357 were not read

@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 
 from .constants import USER_AGENT
-from .wow import flavor_product
+from .wow import flavor_info_product, flavor_product, flavor_products
 
 REGIONS = ("us", "eu", "kr", "tw")
 VERSION_URLS = ("https://{region}.version.battle.net/v2/products/{product}/versions",
@@ -46,18 +46,17 @@ def parse_table(text: str) -> list[dict[str, str]]:
 
 
 def product_code(root: str, flavor: str) -> str:
-    """Produktname dieser Spielversion – aus .flavor.info, sonst aus dem Ordnernamen geraten."""
+    """Produktname dieser Spielversion – aus .flavor.info, sonst der erste bekannte Name, der in .build.info
+    vorkommt (WoW Forever heißt dort „wowf“), sonst aus dem Ordnernamen geraten."""
+    names = flavor_products(root, flavor)
+    if flavor_info_product(root, flavor):
+        return names[0]
     try:
-        text = (Path(root) / flavor / ".flavor.info").read_text(encoding="utf-8", errors="replace")
+        text = (Path(root) / ".build.info").read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return flavor_product(flavor)
-    rows = parse_table(text)
-    for r in rows:
-        for v in r.values():
-            if re.fullmatch(r"[a-z0-9_]+", v or ""):
-                return v
-    lines = [ln.strip() for ln in text.splitlines() if ln.strip() and "!" not in ln]
-    return lines[0] if lines and re.fullmatch(r"[a-z0-9_]+", lines[0]) else flavor_product(flavor)
+        text = ""
+    present = {r.get("product", "").lower() for r in parse_table(text)}
+    return next((p for p in names if p in present), flavor_product(flavor))
 
 
 def local_build(root: str, flavor: str) -> dict | None:
