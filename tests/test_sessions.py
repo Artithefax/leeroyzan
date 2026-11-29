@@ -726,6 +726,34 @@ class AuctionatorTests(unittest.TestCase):
         info = lz.item_details(2589, None, cm, state, "deDE")
         self.assertEqual((info["name"], info["cls"], info["sell"]), ("Linen Cloth", 7, 13))
 
+    def test_read_chunked(self):
+        """Auctionator ab 357: je Realm eine Tabelle aus CBOR-Teilen (höchstens 5000 Gegenstände je Teil) + serialized."""
+        part1 = {"2589": {"a": {"2524": 40}, "l": [], "h": {"2524": 30}, "m": 28},
+                 "gr:14178:30": {"a": {"2517": 2}, "l": [], "h": {"2517": 20390}, "m": 20390}}
+        part2 = {"4306": {"a": {"2523": 3}, "l": [], "h": {"2523": 1000}, "m": 1000}, "version": 2, "suffixes": True}
+        blob1 = cbor_encode(part1) + bytes([0, 10, 13, 34, 92])     # Sonderbytes am Ende jedes Teils
+        text = (b"AUCTIONATOR_PRICE_DATABASE = {\r\n[\"__dbversion\"] = 8,\r\n[\"PvP Alliance\"] = {\r\n"
+                + lua_quote_bytes(blob1) + b",\r\n" + lua_quote_bytes(cbor_encode(part2)) + b",\r\n"
+                b"[\"serialized\"] = true,\r\n},\r\n"
+                b"[\"PvE\"] = " + lua_quote_bytes(cbor_encode({"version": 2})) + b",\r\n}\r\n")
+        wow = TMP / "auc_chunked" / "World of Warcraft"
+        sv = wow / "_forever_" / "WTF" / "Account" / "9#1" / "SavedVariables"
+        sv.mkdir(parents=True)
+        (sv / "Auctionator.lua").write_bytes(text)
+        data = lz.load_auctionator(str(wow), "_forever_")
+        self.assertEqual(list(data["realms"]), ["PvP Alliance"])
+        entries = data["realms"]["PvP Alliance"]
+        self.assertEqual(set(entries), {"2589", "gr:14178:30", "4306"})
+        r = lz.auction_row("2589", entries["2589"], {})
+        self.assertEqual((r["price"], r["last"]), (28, 2524))
+        # Ein Block, der über zwei Teile verteilt ist, wird zusammengesetzt
+        raw = cbor_encode({**part1, **part2})
+        text = (b"AUCTIONATOR_PRICE_DATABASE = {\r\n[\"R\"] = {\r\n" + lua_quote_bytes(raw[:40]) + b",\r\n"
+                + lua_quote_bytes(raw[40:]) + b",\r\n[\"serialized\"] = true,\r\n},\r\n}\r\n")
+        (sv / "Auctionator.lua").write_bytes(text)
+        data = lz.load_auctionator(str(wow), "_forever_")
+        self.assertEqual(set(data["realms"]["R"]), {"2589", "gr:14178:30", "4306"})
+
 
 @unittest.skipIf(run_addon_test is None, "lupa not installed")
 class GameDataTests(unittest.TestCase):
