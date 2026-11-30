@@ -13,7 +13,7 @@ A new page **Hotfixes** (under *In the game*) shows Blizzard's running hotfix li
 - **What's new:** Leeroyzan looks every two hours while it runs. New hotfixes are announced at the top of the window; new days carry **✦ NEW**, days Blizzard added to **✦ EXTENDED**, and the sidebar shows *Hotfixes ✦* until you have looked. Off under *Settings → World of Warcraft → Report new hotfixes from Blizzard*.
 - **Offline:** the last state stays readable without internet (`Leeroyzan-Data\hotfixes`).
 - **Copy text** and **Discord ↗** share exactly what the page shows, with the link to the article; long days go out complete in up to three posts. *Open at Blizzard ↗* opens the article.
-- **More articles:** *＋ Article …* with the link of any Blizzard article (e.g. patch notes); *Remove* takes one off the list. New articles for everybody, without a new release: `hotfixes/articles.json` in the repository.
+- **More articles:** *+ Article …* with the link of any Blizzard article (e.g. patch notes); *Remove* takes one off the list. New articles for everybody, without a new release: `hotfixes/articles.json` in the repository.
 - Three new test points on the **Tests** page (area *Hotfixes from Blizzard*).
 
 ## 2.9.1

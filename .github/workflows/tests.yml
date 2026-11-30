@@ -42,22 +42,6 @@ jobs:
 
       # Blizzards echte Hotfix-Seite: zeigt, was Leeroyzan daraus liest (Tage, Bereiche, Gerüst der Seite). Darf
       # scheitern (Netz, Umbau der Seite) – dann steht im Lauf eine Warnung, die Tests bleiben grün.
-      - name: Sichtprüfung Hotfix-Seite (vorübergehend)
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: |
-          which import || sudo apt-get install -y --no-install-recommends imagemagick >/dev/null
-          xvfb-run -a -s "-screen 0 1280x800x24" python tools/_shot_hotfixes.py
-          LIVE=1 xvfb-run -a -s "-screen 0 1280x800x24" python tools/_shot_hotfixes.py
-          ls -la shots
-          for f in shots/*.png; do echo "SHOT-BEGIN $f"; convert "$f" -quality 75 jpg:- | base64 -w0; echo; echo "SHOT-END"; done
-
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: shots
-          path: shots/
-
       - name: Hotfix-Seite von Blizzard lesen (live, darf scheitern)
         if: ${{ !cancelled() }}
         continue-on-error: true

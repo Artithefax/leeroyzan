@@ -384,10 +384,10 @@ CASES = [
         "Offline the last state is readable. New or extended days are announced at the top of the window and carry "
         "✦ NEW or ✦ EXTENDED and “Hotfixes ✦” in the sidebar until viewed.")),
     _c("hotfix-03", "hotfixes", "discord",
-       ("Weitere Artikel und teilen", "„＋ Artikel …“ mit einem Link zu Blizzard-Patchnotes; einen Tag mit „Text kopieren“ und „Discord ↗“ teilen.",
+       ("Weitere Artikel und teilen", "„+ Artikel …“ mit einem Link zu Blizzard-Patchnotes; einen Tag mit „Text kopieren“ und „Discord ↗“ teilen.",
         "Der Artikel erscheint in der Auswahl mit seinem Titel; kopiert und in Discord geteilt wird genau das, was die "
         "Seite gerade zeigt, mit Link zum Artikel."),
-       ("More articles and sharing", "“＋ Article …” with a link to Blizzard patch notes; share a day with “Copy text” and “Discord ↗”.",
+       ("More articles and sharing", "“+ Article …” with a link to Blizzard patch notes; share a day with “Copy text” and “Discord ↗”.",
         "The article appears in the list with its title; copied and shared to Discord is exactly what the page shows, "
         "with a link to the article.")),
     # ----- Karte ------------------------------------------------------------------------------- #

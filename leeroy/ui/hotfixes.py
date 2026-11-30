@@ -73,20 +73,21 @@ class HotfixesPage:
         self.hf_entry.bind("<Escape>", lambda e: self.hf_q_var.set(""))
         ttk.Button(row, text=tr("⟳ Neu laden"), command=lambda: self.hotfix_refresh(manual=True)).pack(
             side="left", padx=(8, 0))
-        ttk.Label(page, textvariable=self.hf_info_var, style="Body.TLabel").pack(anchor="w", pady=(8, 0))
+        ttk.Label(page, textvariable=self.hf_info_var, style="Body.TLabel", wraplength=900, justify="left").pack(
+            anchor="w", fill="x", pady=(8, 0))
 
         body = ttk.Frame(page)
         body.pack(fill="both", expand=True, pady=(8, 0))
         left = ttk.Frame(body, width=330)
         left.pack(side="left", fill="y")
         left.pack_propagate(False)
-        frame, self.hf_tv = self._list(left, (("day", tr("Tag")), ("n", tr("Einträge"))), (240, 80), stretch=("day",))
+        frame, self.hf_tv = self._list(left, (("day", tr("Tag")), ("n", tr("Einträge"))), (225, 100), stretch=("day",))
         frame.pack(fill="both", expand=True)
         self.hf_tv.tag_configure("badge", foreground=THEME["update"])
         self.hf_tv.bind("<<TreeviewSelect>>", lambda e: self._hf_render())
         lb = ttk.Frame(left)
         lb.pack(fill="x", pady=(8, 0))
-        ttk.Button(lb, text=tr("＋ Artikel …"), command=self.hotfix_add).pack(side="left")
+        ttk.Button(lb, text=tr("+ Artikel …"), command=self.hotfix_add).pack(side="left")
         self.hf_remove_btn = ttk.Button(lb, text=tr("Entfernen"), command=self.hotfix_remove)
         self.hf_remove_btn.pack(side="left", padx=(6, 0))
 
@@ -103,8 +104,6 @@ class HotfixesPage:
         self.hf_copy_btn.pack(side="left", padx=(6, 0))
         self.hf_discord_btn = ttk.Button(btns, text=DISCORD_BTN, command=self.share_hotfix_discord)
         self.hf_discord_btn.pack(side="left", padx=(6, 0))
-        ttk.Label(btns, text=tr("Quelle: worldofwarcraft.blizzard.com"), style="Panel.TLabel",
-                  foreground=THEME["text_faint2"]).pack(side="right")
         self._hf_fill_articles()
         self._hf_buttons()
         self._hf_update_nav()
@@ -374,7 +373,7 @@ class HotfixesPage:
     def _hf_info(self):
         key = self._hf_key()
         if key is None:
-            self.hf_info_var.set(tr("Kein Artikel ausgewählt – mit „＋ Artikel …“ einen Blizzard-Link hinzufügen."))
+            self.hf_info_var.set(tr("Kein Artikel ausgewählt – mit „+ Artikel …“ einen Blizzard-Link hinzufügen."))
             return
         rec = self._hf_recs.get(key)
         parts = []
@@ -596,7 +595,7 @@ class HotfixesPage:
 
     def hotfix_remove(self):
         a = self._hf_current()
-        if not a or not self.ask(tr("„{0}“ aus der Liste nehmen? Mit „＋ Artikel …“ und dem Link kommt er wieder.",
+        if not a or not self.ask(tr("„{0}“ aus der Liste nehmen? Mit „+ Artikel …“ und dem Link kommt er wieder.",
                                     self._hf_name(a)), yes=tr("Entfernen"), no=tr("Abbrechen")):
             return
         own = self.cfg.get("hotfix_articles") or []
