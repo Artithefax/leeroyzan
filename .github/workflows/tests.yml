@@ -40,6 +40,13 @@ jobs:
       - name: Tests (Logik, Leeroylink-Szenario, Übersetzungen, Fenster unter Xvfb)
         run: xvfb-run -a python -m unittest discover -s tests -v
 
+      # Blizzards echte Hotfix-Seite: zeigt, was Leeroyzan daraus liest (Tage, Bereiche, Gerüst der Seite). Darf
+      # scheitern (Netz, Umbau der Seite) – dann steht im Lauf eine Warnung, die Tests bleiben grün.
+      - name: Hotfix-Seite von Blizzard lesen (live, darf scheitern)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python tools/hotfix_check.py --skeleton
+
   # Windows: die Teile, die nur dort laufen (Verschlüsselung, Prozessliste, Signaturprüfung, Warten auf Prozesse),
   # das Fenster unter echtem Windows-Tk und ein Probebau der .exe mit Rauchtest – ohne etwas hochzuladen.
   windows:

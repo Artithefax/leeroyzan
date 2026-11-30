@@ -40,6 +40,8 @@ class SettingsPage:
         self._w_check(box, tr("Vor „Spielen“ prüfen, ob WoW ein Update braucht – dann die Battle.net-App öffnen"),
                       self.wow_check_var).pack(anchor="w")
         self._w_check(box, tr("Nach dem Update WoW von selbst starten"), self.wow_autostart_var).pack(anchor="w", pady=(6, 0))
+        self._w_check(box, tr("Neue Hotfixes von Blizzard melden (Seite „Hotfixes“)"), self.hotfix_notify_var).pack(
+            anchor="w", pady=(6, 0))
         vrow = ttk.Frame(box, style="Panel.TFrame")
         vrow.pack(fill="x", pady=(8, 0))
         ttk.Label(vrow, textvariable=self.wow_version_var, style="Panel.TLabel", wraplength=420,

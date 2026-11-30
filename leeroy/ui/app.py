@@ -35,6 +35,7 @@ from .quests import QuestsPage
 from .auction import AuctionPage
 from .builds import BuildsPage
 from .wowhead import WowheadPage
+from .hotfixes import HotfixesPage
 from .settings import SettingsPage
 from .common import CommonMixin
 from .downloads import DownloadsMixin
@@ -42,7 +43,7 @@ from .install import InstallMixin
 from .selfupdate import SelfUpdateMixin
 
 
-class App(LayoutMixin, NotifyMixin, WidgetsMixin, AddonsPage, DiscoverPage, UpdatesPage, SharePage, SetsPage, SessionsPage, StatisticsMixin, AhShareMixin, MapPage, MapExtrasMixin, DiscordSharePage, LinkDataMixin, DiagnosePage, TestingPage, CharactersPage, QuestsPage, AuctionPage, BuildsPage, WowheadPage, SettingsPage, CommonMixin, DownloadsMixin, InstallMixin, SelfUpdateMixin, BaseTk):
+class App(LayoutMixin, NotifyMixin, WidgetsMixin, AddonsPage, DiscoverPage, UpdatesPage, SharePage, SetsPage, SessionsPage, StatisticsMixin, AhShareMixin, MapPage, MapExtrasMixin, DiscordSharePage, LinkDataMixin, DiagnosePage, TestingPage, CharactersPage, QuestsPage, AuctionPage, BuildsPage, WowheadPage, HotfixesPage, SettingsPage, CommonMixin, DownloadsMixin, InstallMixin, SelfUpdateMixin, BaseTk):
     COLUMNS = ("status", "name", "title", "version", "interface", "source", "update")
     current_page = "addons"
     UPDATE_MODES = {"auto": "Automatisch installieren", "ask": "Nur nachfragen", "off": "Aus"}
@@ -103,6 +104,7 @@ class App(LayoutMixin, NotifyMixin, WidgetsMixin, AddonsPage, DiscoverPage, Upda
         self.after(20000, self._watch_autopost)
         self.after(30000, self._watch_wow_version)     # WoW-Update verfügbar? (danach alle zwei Stunden)
         self.after(4000, self._watch_presence)
+        self.after(45000, self._watch_hotfixes)        # neue Hotfixes von Blizzard? (danach alle zwei Stunden)
         self.after(900, self._report_self_update)
         if self.cfg.get("self_update_mode") != "off":
             self.after(1500, lambda: self.check_manager_update(silent=True))

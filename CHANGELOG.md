@@ -3,6 +3,19 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.10.0
+
+### New: Hotfixes – Blizzard's hotfixes and patch notes in Leeroyzan
+A new page **Hotfixes** (under *In the game*) shows Blizzard's running hotfix list for **WoW: Forever** – in German or English, like the rest of Leeroyzan.
+- **By day**, newest first, with the areas (classes, dungeons, quests, auction house …), classes and specs and the **developer comments** set apart. *All days* shows everything; the list on the left says how many entries each day has.
+- **German or English:** the box next to the article switches its language without changing Leeroyzan's. Blizzard's German translation is often days behind the English one – the page says so when it is (*The English version is further along: …*).
+- **Search:** *Druid*, *Druid Restoration*, *Deadmines* or *auction house* – only the matching entries stay, together with their area and class; hits are highlighted and the day list counts the matches per day.
+- **What's new:** Leeroyzan looks every two hours while it runs. New hotfixes are announced at the top of the window; new days carry **✦ NEW**, days Blizzard added to **✦ EXTENDED**, and the sidebar shows *Hotfixes ✦* until you have looked. Off under *Settings → World of Warcraft → Report new hotfixes from Blizzard*.
+- **Offline:** the last state stays readable without internet (`Leeroyzan-Data\hotfixes`).
+- **Copy text** and **Discord ↗** share exactly what the page shows, with the link to the article; long days go out complete in up to three posts. *Open at Blizzard ↗* opens the article.
+- **More articles:** *+ Article …* with the link of any Blizzard article (e.g. patch notes); *Remove* takes one off the list. New articles for everybody, without a new release: `hotfixes/articles.json` in the repository.
+- Three new test points on the **Tests** page (area *Hotfixes from Blizzard*).
+
 ## 2.9.1
 
 ### Fixed: auction house prices from Auctionator 357 were not read
