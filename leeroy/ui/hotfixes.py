@@ -77,10 +77,10 @@ class HotfixesPage:
 
         body = ttk.Frame(page)
         body.pack(fill="both", expand=True, pady=(8, 0))
-        left = ttk.Frame(body, width=280)
+        left = ttk.Frame(body, width=330)
         left.pack(side="left", fill="y")
         left.pack_propagate(False)
-        frame, self.hf_tv = self._list(left, (("day", tr("Tag")), ("n", tr("Einträge"))), (190, 70), stretch=("day",))
+        frame, self.hf_tv = self._list(left, (("day", tr("Tag")), ("n", tr("Einträge"))), (240, 80), stretch=("day",))
         frame.pack(fill="both", expand=True)
         self.hf_tv.tag_configure("badge", foreground=THEME["update"])
         self.hf_tv.bind("<<TreeviewSelect>>", lambda e: self._hf_render())
