@@ -19,11 +19,11 @@ class LayoutMixin:
 
     # ----- Aufbau ---------------------------------------------------------- #
     PAGES = [("addons", "Meine Addons"), ("discover", "Entdecken"), ("updates", "Updates"), ("share", "Teilen"),
-             ("sessions", "Leeroylink"), ("map", "Karte"), ("characters", "Charaktere"), ("quests", "Quests"), ("auction", "Auktionshaus"), ("builds", "Builds"), ("wowhead", "Wowhead"), ("hotfixes", "Hotfixes"), ("diagnose", "Diagnose"),
+             ("sessions", "Leeroylink"), ("map", "Karte"), ("characters", "Charaktere"), ("quests", "Quests"), ("auction", "Auktionshaus"), ("builds", "Builds"), ("wowhead", "Wowhead"), ("professions", "Berufe"), ("hotfixes", "Hotfixes"), ("diagnose", "Diagnose"),
              ("tests", "Tests"), ("sets", "Sets & Backups"), ("settings", "Einstellungen")]
     # „Teilen“ steht bei den Addons direkt unter „Updates“ – dort sucht man es (Addons schicken und übernehmen)
     NAV_GROUPS = [("Addons", ("addons", "discover", "updates", "share")),
-                  ("Im Spiel", ("sessions", "map", "characters", "quests", "auction", "builds", "wowhead", "hotfixes")),
+                  ("Im Spiel", ("sessions", "map", "characters", "quests", "auction", "builds", "wowhead", "professions", "hotfixes")),
                   ("Werkzeuge", ("diagnose", "tests", "sets", "settings"))]
     TREE_SHOWN = ("status", "name", "version", "source", "update")
 
@@ -205,6 +205,7 @@ class LayoutMixin:
         self._page_auction()
         self._page_builds()
         self._page_wowhead()
+        self._page_professions()
         self._page_hotfixes()
         self._page_diagnose()
         self._page_tests()

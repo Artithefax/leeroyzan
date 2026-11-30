@@ -279,6 +279,8 @@ class WidgetsMixin:
             self.after(50, self.wh_entry.focus_set)
         elif key == "hotfixes":
             self.hotfix_open()
+        elif key == "professions":
+            self.profession_open()
         elif key == "builds":
             self.builds_open()
         elif key == "quests":

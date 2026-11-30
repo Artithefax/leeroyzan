@@ -3,6 +3,20 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.11.0
+
+### New: Professions – a professions wiki from Wowhead
+A new page **Professions** (under *In the game*) shows every recipe of a profession – Alchemy, Blacksmithing, Enchanting, Engineering, Leatherworking, Tailoring, Cooking, First Aid, Mining, Herbalism, Fishing (Jewelcrafting and Inscription in the editions that have them).
+- **Every recipe** with the skill it is learnable at, its orange/yellow/green/grey levels, the created item and all **materials** with counts and icons.
+- **Where from:** trainer (with training cost), vendor, drop, quest, fished, pickpocketed – with the recipe item (*Pattern:*, *Plans:*, *Recipe:* …) and, after a moment, the exact trainers, vendors with price, drops with chance and quests from the recipe's own Wowhead pages.
+- **Everything links to Wowhead:** recipe, item, materials, recipe item, trainers, vendors, mobs and quests open their Wowhead page.
+- **Material cost from your auction house prices:** each material at your Auctionator price (all accounts, plus prices friends shared) or the vendor price for trade goods – whichever is cheaper; a sortable *Cost* column, per-material prices with source and how many you have, the total, the AH and vendor value of the result and the profit after the 5 % AH cut. Realm selectable when you have several.
+- **Search** recipes, materials and vendors; **filter** by source; enter **your skill** to see each recipe in its colour for you and hide what you cannot craft yet; **✓** marks recipes your characters already know (Leeroylink).
+- Edition selectable (default *WoW Forever*); one request per profession, kept for a week and readable offline. If Wowhead asks for a human check, Leeroyzan pauses ten minutes instead of asking again and again.
+- *Copy text* and *Discord ↗* share a recipe with its materials and link.
+- The Wowhead page now also shows *Taught by* (trainers and recipe items) for spells and *Teaches* for recipe items.
+- Four new test points on the **Tests** page (area *Professions wiki*).
+
 ## 2.10.0
 
 ### New: Hotfixes – Blizzard's hotfixes and patch notes in Leeroyzan

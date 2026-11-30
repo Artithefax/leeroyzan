@@ -27,6 +27,7 @@ AREAS = {
     "auction": ("Auktionshaus", "Auction house"),
     "builds": ("Builds", "Builds"),
     "wowhead": ("Wowhead", "Wowhead"),
+    "professions": ("Berufe-Wiki", "Professions wiki"),
     "hotfixes": ("Hotfixes von Blizzard", "Hotfixes from Blizzard"),
     "map": ("Karte", "Map"),
     "travel": ("Unterwegs im Spiel", "Travel in the game"),
@@ -368,6 +369,37 @@ CASES = [
     _c("wowhead-02", "wowhead", "",
        ("Favoriten und Browser", "Einen Eintrag zu den Favoriten und im Browser öffnen.", "Der Favorit bleibt nach dem Neustart; der Browser öffnet die richtige Seite."),
        ("Favorites and browser", "Add an entry to favorites and open it in the browser.", "The favorite stays after a restart; the browser opens the right page.")),
+    # ----- Berufe-Wiki ------------------------------------------------------------------------ #
+    _c("prof-01", "professions", "",
+       ("Rezepte finden", "Seite Berufe öffnen, Schneiderei wählen, nach „Mondstoff“ suchen, dann Quelle „Händler“ wählen.",
+        "Alle Rezepte des Berufs erscheinen nach Fertigkeit sortiert mit Stufe und Quelle; die Suche findet Rezepte, "
+        "Materialien und Händler, der Filter zeigt nur Händlerrezepte."),
+       ("Find recipes", "Open the Professions page, pick Tailoring, search for mooncloth, then pick the source vendor.",
+        "All recipes of the profession appear sorted by skill with level and source; the search finds recipes, "
+        "materials and vendors, the filter shows vendor recipes only.")),
+    _c("prof-02", "professions", "",
+       ("Rezept nachschlagen", "Ein Rezept mit Rezeptgegenstand anklicken (z. B. Rote Leinenrobe), kurz warten, auf Namen im Text klicken.",
+        "Rechts: hergestellter Gegenstand, Fertigkeit mit Farbstufen, Materialien mit Anzahl, Rezeptgegenstand und "
+        "nach kurzem Laden Lehrer, Händler, Drops oder Quests. Jeder Name öffnet die passende Wowhead-Seite."),
+       ("Look up a recipe", "Click a recipe that has a recipe item (e.g. Red Linen Robe), wait a moment, click names in the text.",
+        "Right side: created item, skill with colour levels, materials with counts, recipe item and, after a short "
+        "load, trainers, vendors, drops or quests. Every name opens the matching Wowhead page.")),
+    _c("prof-03", "professions", "game",
+       ("Eigene Fertigkeit", "„Deine Fertigkeit“ auf deinen Wert setzen, „nur, was ich schon herstellen kann“ anhaken; Spalte ✓ ansehen.",
+        "Rezepte erscheinen in der Farbe, die sie bei deiner Fertigkeit haben (orange/gelb/grün/grau); zu hohe "
+        "verschwinden. ✓ markiert Rezepte, die ein Charakter laut Leeroylink schon kann."),
+       ("Your own skill", "Set “Your skill” to your value, tick “only what I can craft already”; look at the ✓ column.",
+        "Recipes show in the colour they have at your skill (orange/yellow/green/grey); too high ones disappear. "
+        "✓ marks recipes a character already knows according to Leeroylink.")),
+    _c("prof-04", "professions", "auctionator",
+       ("Materialkosten", "Im Spiel das Auktionshaus mit Auctionator scannen, ausloggen; Seite Berufe öffnen, Spalte „Kosten“ anklicken, ein Rezept wählen.",
+        "Jedes Rezept zeigt seine Materialkosten (AH-Preis oder Händlerpreis, was günstiger ist); rechts steht der Preis "
+        "je Material mit Quelle, die Summe, der AH-Wert des Hergestellten und der Gewinn nach 5 % Gebühr. Die Spalte "
+        "sortiert vom günstigsten Rezept an."),
+       ("Material cost", "Scan the auction house with Auctionator in the game, log out; open Professions, click the column Cost, pick a recipe.",
+        "Every recipe shows its material cost (AH or vendor price, whichever is cheaper); on the right each material's "
+        "price with its source, the total, the AH value of the result and the profit after the 5 % cut. The column sorts "
+        "from the cheapest recipe.")),
     # ----- Hotfixes von Blizzard ------------------------------------------------------------- #
     _c("hotfix-01", "hotfixes", "",
        ("Hotfixes lesen und suchen", "Seite Hotfixes öffnen, links einen Tag wählen, dann „Druide“ und „Todesminen“ suchen.",
