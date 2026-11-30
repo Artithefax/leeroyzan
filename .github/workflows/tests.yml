@@ -50,6 +50,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x800x24" python tools/_shot_hotfixes.py
           LIVE=1 xvfb-run -a -s "-screen 0 1280x800x24" python tools/_shot_hotfixes.py
           ls -la shots
+          for f in shots/*.png; do echo "SHOT-BEGIN $f"; convert "$f" -quality 75 jpg:- | base64 -w0; echo; echo "SHOT-END"; done
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
