@@ -43,6 +43,7 @@ jobs:
       # Blizzards echte Hotfix-Seite: zeigt, was Leeroyzan daraus liest (Tage, Bereiche, Gerüst der Seite). Darf
       # scheitern (Netz, Umbau der Seite) – dann steht im Lauf eine Warnung, die Tests bleiben grün.
       - name: Hotfix-Seite von Blizzard lesen (live, darf scheitern)
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: python tools/hotfix_check.py --skeleton
 

@@ -186,10 +186,11 @@ class LoadTests(unittest.TestCase):
         self.assertEqual(rec["final_url"], "https://news.blizzard.com/de-de/article/24315281")
         self.assertEqual((rec["id"], rec["lang"]), ("24315281", "de"))
         self.assertLess(abs(rec["fetched"] - time.time()), 5)
+        rec["id"] = "90000001"                    # eine Nummer, die kein anderer Test (oder Fenster) lädt
         H.save_cached(rec)
-        back = H.load_cached("24315281", "de")
+        back = H.load_cached("90000001", "de")
         self.assertEqual(back["days"], rec["days"])
-        self.assertIsNone(H.load_cached("24315281", "en"))
+        self.assertIsNone(H.load_cached("90000001", "en"))
         H.cache_path("1", "de").write_text("{kaputt", encoding="utf-8")
         self.assertIsNone(H.load_cached("1", "de"))
         with self.assertRaises(ValueError):
