@@ -13,6 +13,7 @@ from ..hotfixes import (
     BULLETS,
     article_id,
     article_list,
+    LOCALES,
     article_url,
     changes,
     day_entries,
@@ -27,7 +28,7 @@ from ..hotfixes import (
     save_cached,
     snapshot,
 )
-from ..i18n import cur_lang, tr
+from ..i18n import LANGUAGES, cur_lang, tr
 from .dialogs import Placeholder
 from .discordshare import DISCORD_BTN
 from .theme import THEME
@@ -60,6 +61,11 @@ class HotfixesPage:
         self.hf_art_cb = ttk.Combobox(row, textvariable=self.hf_art_var, state="readonly", width=34)
         self.hf_art_cb.pack(side="left")
         self.hf_art_cb.bind("<<ComboboxSelected>>", lambda e: self._hf_article_changed())
+        self._hf_lang_codes = [c for c in LANGUAGES if c in LOCALES]
+        self.hf_lang_cb = ttk.Combobox(row, state="readonly", width=9, values=[LANGUAGES[c] for c in self._hf_lang_codes])
+        self.hf_lang_cb.pack(side="left", padx=(8, 0))
+        self.hf_lang_cb.current(self._hf_lang_codes.index(self._hf_lang()))
+        self.hf_lang_cb.bind("<<ComboboxSelected>>", lambda e: self._hf_lang_changed())
         self.hf_entry = ttk.Entry(row, textvariable=self.hf_q_var)
         self.hf_entry.pack(side="left", fill="x", expand=True, padx=(8, 0))
         Placeholder(self.hf_entry, self.hf_q_var, tr("Suchen, z. B. Druide, Todesminen oder Auktionshaus"))
@@ -137,7 +143,7 @@ class HotfixesPage:
         return article_list(self.cfg, self._hf_remote)
 
     def _hf_name(self, a: dict) -> str:
-        rec = self._hf_recs.get((a["id"], cur_lang()))
+        rec = self._hf_recs.get((a["id"], self._hf_lang()))
         return a.get("name") or (rec or {}).get("title") or tr("Artikel {0}", a["id"])
 
     def _hf_fill_articles(self, select: str = ""):
@@ -162,7 +168,26 @@ class HotfixesPage:
 
     def _hf_key(self) -> tuple[str, str] | None:
         a = self._hf_current()
-        return (a["id"], cur_lang()) if a else None
+        return (a["id"], self._hf_lang()) if a else None
+
+    def _hf_lang(self) -> str:
+        """Sprache des Artikels: eigene Wahl auf der Seite, sonst die der Oberfläche. (Blizzards deutsche Fassung
+        hinkt der englischen oft Tage hinterher.)"""
+        code = self.cfg.get("hotfix_lang")
+        return code if code in LOCALES else (cur_lang() if cur_lang() in LOCALES else "en")
+
+    def _hf_lang_changed(self):
+        i = self.hf_lang_cb.current()
+        code = self._hf_lang_codes[i] if 0 <= i < len(self._hf_lang_codes) else cur_lang()
+        if code == cur_lang():
+            self.cfg.pop("hotfix_lang", None)           # wie die Oberfläche – folgt ihr auch künftig
+        else:
+            self.cfg["hotfix_lang"] = code
+        save_config(self.cfg)
+        self.hotfix_open()
+
+    def _hf_other_lang(self) -> str:
+        return next((c for c in self._hf_lang_codes if c != self._hf_lang()), "") if hasattr(self, "_hf_lang_codes") else ""
 
     def _hf_article_changed(self):
         a = self._hf_current()
@@ -191,6 +216,14 @@ class HotfixesPage:
             self._hf_load_remote()
         if auto and (not rec or time.time() - float(rec.get("fetched") or 0) > self.HOTFIX_FRESH_S):
             self.hotfix_refresh()
+        other = self._hf_other_lang()
+        if other:
+            okey = (key[0], other)
+            orec = self._hf_recs.get(okey) or load_cached(*okey)
+            if orec:
+                self._hf_recs[okey] = orec
+            if auto and (not orec or time.time() - float(orec.get("fetched") or 0) > self.HOTFIX_FRESH_S):
+                self.hotfix_refresh(lang=other)
 
     def _hf_load_remote(self):
         self._hf_remote = []                    # nur einmal je Start fragen
@@ -203,14 +236,19 @@ class HotfixesPage:
                     self._hf_fill_articles(select=cur["id"] if cur else "")
         self.run_quiet(remote_articles, done)
 
-    def hotfix_refresh(self, manual: bool = False):
+    def hotfix_refresh(self, manual: bool = False, lang: str = ""):
+        """Frisch von Blizzard laden. lang: die andere Sprache leise mitladen (nur zum Vergleich, wer weiter ist)."""
         key = self._hf_key()
+        quiet = bool(lang) and key is not None and lang != key[1]
+        if key is not None and lang:
+            key = (key[0], lang)
         if key is None or key in self._hf_loading:
             return
         self._hf_loading.add(key)
-        self._hf_info()
-        if not self._hf_recs.get(key):
-            self._set_text(self.hf_text, parts=[(tr("Lade die Hotfixes von Blizzard …"), "dim")])
+        if not quiet:
+            self._hf_info()
+            if not self._hf_recs.get(key):
+                self._set_text(self.hf_text, parts=[(tr("Lade die Hotfixes von Blizzard …"), "dim")])
 
         def work():
             rec = fetch_article(*key)
@@ -219,6 +257,12 @@ class HotfixesPage:
 
         def done(rec, err):
             self._hf_loading.discard(key)
+            if quiet:
+                if rec:
+                    self._hf_recs[key] = rec
+                    if self.current_page == "hotfixes" and getattr(self, "hf_info_var", None) is not None:
+                        self._hf_info()
+                return
             if err:
                 self._hf_errors[key] = str(err)
                 log.warning("Hotfixes %s nicht geladen: %s", key, err)
@@ -349,7 +393,24 @@ class HotfixesPage:
         new = len(self._hf_badges.get(key, {}))
         if new:
             parts.append(tr("{0} neu oder ergänzt", new))
+        ahead = self._hf_ahead()
+        if ahead:
+            parts.append(tr("Die englische Fassung ist weiter: {0}", ahead) if self._hf_other_lang() == "en"
+                         else tr("Die deutsche Fassung ist weiter: {0}", ahead))
         self.hf_info_var.set("  ·  ".join(parts) if parts else tr("Noch nicht geladen."))
+
+    def _hf_ahead(self) -> str:
+        """Neuester Tag der anderen Sprachfassung, wenn sie weiter ist als die gezeigte – sonst ""."""
+        key, other = self._hf_key(), self._hf_other_lang()
+        if not key or not other:
+            return ""
+        mine, theirs = self._hf_recs.get(key), self._hf_recs.get((key[0], other))
+        if not theirs or not theirs.get("days"):
+            return ""
+        newest = theirs["days"][0]
+        if mine and mine.get("days") and (mine["days"][0].get("iso") or "") >= (newest.get("iso") or ""):
+            return ""
+        return newest["date"] if newest.get("iso") else ""
 
     def _hf_selected_days(self) -> list[dict]:
         rec = self._hf_rec()
@@ -472,7 +533,7 @@ class HotfixesPage:
         a = self._hf_current()
         if a:
             rec = self._hf_rec()
-            self.open_link((rec or {}).get("final_url") or article_url(a["id"], cur_lang()))
+            self.open_link((rec or {}).get("final_url") or article_url(a["id"], self._hf_lang()))
 
     def _hf_shown_text(self, markdown: bool = False) -> tuple[str, str]:
         """(Überschrift, Text) dessen, was gerade zu sehen ist."""
@@ -564,7 +625,7 @@ class HotfixesPage:
         if self._hf_checking:
             return
         self._hf_checking = True
-        lang = cur_lang()
+        lang = self._hf_lang()
         need_remote = self._hf_remote is None
         known_remote = list(self._hf_remote or [])
         mine = {"hotfix_articles": list(self.cfg.get("hotfix_articles") or []),

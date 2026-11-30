@@ -1965,4 +1965,6 @@ EN: dict[str, str] = {
     '＋ Artikel …': '＋ Article …',
     'Bei Blizzard öffnen ↗': 'Open at Blizzard ↗',
     'Neue Hotfixes von Blizzard melden (Seite „Hotfixes“)': 'Report new hotfixes from Blizzard (page “Hotfixes”)',
+    'Die englische Fassung ist weiter: {0}': 'The English version is further along: {0}',
+    'Die deutsche Fassung ist weiter: {0}': 'The German version is further along: {0}',
 }

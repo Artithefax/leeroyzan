@@ -232,14 +232,14 @@ class PageTests(unittest.TestCase):
                                               "test_autosync": False, "last_page": "addons"}), encoding="utf-8")
         for p in (lz.config_dir() / "hotfixes").glob("*.json"):
             p.unlink()
-        pages = {"24315281": F.PAGE_DE}
+        pages = {("24315281", "de"): F.PAGE_DE, ("24315281", "en"): F.PAGE_EN_AHEAD}
         calls = []
 
         def fake_fetch(aid, lang):
             calls.append((aid, lang))
-            if aid not in pages:
+            if (aid, lang) not in pages:
                 raise OSError("offline")
-            return H.fetch_article(aid, lang, opener=FakeBlizzard(pages[aid]))
+            return H.fetch_article(aid, lang, opener=FakeBlizzard(pages[(aid, lang)]))
         old = (P.fetch_article, P.remote_articles)
         P.fetch_article = fake_fetch
         P.remote_articles = lambda: [{"id": "24400000", "name": "Patch 1.16"}]
@@ -278,6 +278,22 @@ class PageTests(unittest.TestCase):
             self.assertIn("Kapitän Grünhaut", text())
             self.assertIn("Hier findet ihr", text())
             self.assertIn("Neuester Stand: 13. November 2026", app.hf_info_var.get())
+            pump(2, until=lambda: ("24315281", "en") in app._hf_recs)
+            pump(0.2)
+            self.assertIn("Die englische Fassung ist weiter: November 25, 2026", app.hf_info_var.get(),
+                          "the English page is compared quietly")
+            # Artikel auf Englisch lesen, ohne die Oberfläche umzustellen – und zurück
+            app.hf_lang_cb.current(1)
+            app._hf_lang_changed()
+            pump(0.3)
+            self.assertEqual(app.cfg["hotfix_lang"], "en")
+            self.assertIn("November 25, 2026", app.hf_tv.item("d0", "values")[0])
+            self.assertNotIn("weiter", app.hf_info_var.get())
+            app.hf_lang_cb.current(0)
+            app._hf_lang_changed()
+            pump(0.3)
+            self.assertNotIn("hotfix_lang", app.cfg, "back to following the interface")
+            self.assertEqual(app.hf_tv.item("d0", "values")[0], "13. November 2026")
             self.assertTrue((lz.config_dir() / "hotfixes" / "24315281-de.json").exists(), "kept for offline use")
             # ein Tag, dann suchen
             app.hf_tv.selection_set("d1")
@@ -298,7 +314,7 @@ class PageTests(unittest.TestCase):
             pump(0.5)
             # Blizzard trägt Neues ein, während eine andere Seite offen ist: Hinweis, Markierung, Seitenleiste
             app.show_page("addons")
-            pages["24315281"] = F.PAGE_DE_NEXT
+            pages[("24315281", "de")] = F.PAGE_DE_NEXT
             app.check_hotfixes()
             pump(3, until=lambda: not app._hf_checking)
             self.assertIn("✦", app.nav_buttons["hotfixes"].cget("text"))
@@ -336,12 +352,12 @@ class PageTests(unittest.TestCase):
             app.hotfix_remove()
             self.assertEqual(app.cfg["hotfix_articles"], [])
             self.assertEqual(app._hf_current()["id"], "24315281")
-            # Sprache wechseln: die Seite kommt wieder, der Artikel wird englisch geladen
-            pages["24315281"] = F.PAGE_EN_DAYS_IN_DIVS
+            # Sprache wechseln: die Seite kommt wieder, der Artikel erscheint englisch
             app.change_language("en")
             pump(2, until=lambda: app._hf_rec() is not None)
-            self.assertEqual(calls[-1], ("24315281", "en"))
-            self.assertIn("November 6, 2026", app.hf_tv.item("d0", "values")[0])
+            self.assertIn(("24315281", "en"), calls)
+            self.assertIn("November 25, 2026", app.hf_tv.item("d0", "values")[0])
+            self.assertEqual(app.hf_lang_cb.get(), "English")
             self.assertEqual(app.hf_tv.item("all", "values")[0], "All days")
             pump(0.3)
         finally:

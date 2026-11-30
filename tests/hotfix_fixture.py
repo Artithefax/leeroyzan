@@ -96,6 +96,9 @@ PAGE_EN_DAYS_IN_DIVS = """<html><head><meta property="og:title" content="WoW For
 </article>
 <footer><ul><li><a href="/a">Legal</a></li><li><a href="/b">Privacy</a></li></ul></footer></body></html>"""
 
+# Englisch und schon weiter als die deutsche Fassung (wie bei Blizzard oft)
+PAGE_EN_AHEAD = PAGE_EN_DAYS_IN_DIVS.replace("November 6, 2026", "November 25, 2026")
+
 PAGE_SCRIPT_ONLY = """<html><head><title>Hotfixes - WoW</title></head><body><div id="app"></div>
 <script>window.__STATE__ = {"article": {"title": "Hotfixes", "content": "<p>Here you will find a list of hotfixes.</p><hr><p><strong>November 5, 2026</strong></p><p><strong>Dungeons</strong></p><ul><li>Fixed an issue where a boss in the Deadmines did not drop loot for every player in the group.</li><li>Experience for every enemy in dungeons was increased by 50%.</li></ul>"}};</script>
 </body></html>"""
