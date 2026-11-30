@@ -125,7 +125,7 @@ class ProfessionsPage:
         left.pack(side="left", fill="y")
         left.pack_propagate(False)
         frame, self.pf_tv = self._list(left, (("name", tr("Rezept")), ("lvl", tr("Stufe")), ("src", tr("Quelle")),
-                                              ("known", "✓")), (225, 55, 135, 35), stretch=("name",))
+                                              ("known", "✓")), (222, 64, 128, 35), stretch=("name",))
         frame.pack(fill="both", expand=True)
         for i, c in enumerate(QUALITY_COLORS):
             self.pf_tv.tag_configure(f"q{i}", foreground=c)
