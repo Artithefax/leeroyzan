@@ -133,8 +133,8 @@ class ProfessionsPage:
                         command=self._pf_skill_changed, style="Plain.TCheckbutton").pack(side="left", padx=(10, 0))
         self.pf_realm_cb = ttk.Combobox(row2, state="readonly", width=16)
         self.pf_realm_cb.bind("<<ComboboxSelected>>", lambda e: self._pf_realm_changed())
-        ttk.Label(row2, textvariable=self.pf_info_var, style="Body.TLabel", wraplength=700, justify="left").pack(
-            side="left", padx=(14, 0), fill="x", expand=True)
+        ttk.Label(page, textvariable=self.pf_info_var, style="Body.TLabel", wraplength=900, justify="left").pack(
+            anchor="w", fill="x", pady=(6, 0))
 
         body = ttk.Frame(page)
         body.pack(fill="both", expand=True, pady=(8, 0))
@@ -142,7 +142,7 @@ class ProfessionsPage:
         left.pack(side="left", fill="y")
         left.pack_propagate(False)
         frame, self.pf_tv = self._list(left, (("name", tr("Rezept")), ("lvl", tr("Stufe")), ("cost", tr("Kosten")),
-                                              ("src", tr("Quelle")), ("known", "✓")), (190, 60, 88, 100, 30),
+                                              ("src", tr("Quelle")), ("known", "✓")), (196, 56, 86, 100, 30),
                                        stretch=("name",))
         for col in ("name", "lvl", "cost"):
             self.pf_tv.heading(col, command=lambda c=col: self._pf_sort_by(c))
@@ -346,8 +346,8 @@ class ProfessionsPage:
         self.pf_realm_cb.configure(values=realms)
         if len(realms) > 1:
             self.pf_realm_cb.set(self._pf_realm())
-            if not self.pf_realm_cb.winfo_ismapped():
-                self.pf_realm_cb.pack(side="left", padx=(14, 0), before=self.pf_realm_cb.master.winfo_children()[-1])
+            if self.pf_realm_cb.winfo_manager() != "pack":
+                self.pf_realm_cb.pack(side="left", padx=(14, 0))
         else:
             self.pf_realm_cb.pack_forget()
 
