@@ -24,7 +24,7 @@ from pathlib import Path
 from .config import config_dir, write_text_atomic
 from .wowhead import _js_end, _js_to_json, parse_wowhead_page, wowhead_base, wowhead_text
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2                # 2: Händlerpreise (Kauf/Verkauf) je Gegenstand
 MAX_AGE = 7 * 86400              # Berufsliste: eine Woche
 DETAIL_MAX_AGE = 14 * 86400      # Quellen eines Rezepts: zwei Wochen
 BLOCK_PAUSE = 10 * 60            # nach „Bist du ein Mensch?“ von Wowhead so lange nichts abrufen
@@ -135,6 +135,16 @@ def gatherer(page: str, lang: str) -> dict[int, dict]:
                 entry["q"] = e["quality"]
             if isinstance(e.get("icon"), str) and e["icon"]:
                 entry["icon"] = e["icon"]
+            je = e.get("jsonequip") if isinstance(e.get("jsonequip"), dict) else {}
+            # buyprice nennt Wowhead nur, wenn ein Händler den Gegenstand verkauft (Faden, Farbstoff, Phiolen …)
+            if isinstance(je.get("buyprice"), int) and je["buyprice"] > 0:
+                entry["buy"] = je["buyprice"]
+            if isinstance(je.get("sellprice"), int) and je["sellprice"] > 0:
+                entry["sell"] = je["sellprice"]
+            if prev and not entry.get("buy") and prev.get("buy"):
+                entry["buy"] = prev["buy"]
+            if prev and not entry.get("sell") and prev.get("sell"):
+                entry["sell"] = prev["sell"]
             bucket[int(wid)] = entry
     for bucket in out.values():
         for e in bucket.values():
@@ -410,3 +420,87 @@ def known_recipes(chars: dict, skill: int) -> dict[str, list[str]]:
 
 def is_known(recipe: dict, known: dict) -> list[str]:
     return known.get(_recipe_key(recipe["name"]), [])
+
+
+# ----- Materialkosten und Gewinn (Preise aus Auctionator und von Freunden) ----------------------- #
+AH_CUT = 0.05                    # Gebühr des Auktionshauses bei Verkauf
+
+
+def load_prices(root: str | None, flavor: str | None, shared_days: int) -> dict:
+    """Auctionator-Preise aller Accounts, ergänzt um geteilte Preise von Freunden (wie die Seite Auktionshaus)."""
+    if not root or not flavor:
+        return {"realms": {}, "vendor": {}, "files": 0}
+    from .ahshare import load_shared
+    from .auction import load_auctionator, with_shared_prices
+    return with_shared_prices(load_auctionator(root, flavor), load_shared(flavor), shared_days)
+
+
+def newest_realm(data: dict) -> str:
+    from .auction import auction_row
+    best, day = "", -1
+    for realm, entries in (data.get("realms") or {}).items():
+        last = max((auction_row(k, e, {})["last"] for k, e in entries.items()), default=0)
+        if last > day:
+            best, day = realm, last
+    return best
+
+
+def price_map(data: dict, realm: str) -> dict[int, dict]:
+    """AH-Preise eines Realms je Gegenstand: {ID: {"ah": aktueller Mindestpreis, "day": Auctionator-Tag,
+    "by": Freund, wenn der Preis von dort kommt}} – bei mehreren Varianten eines Gegenstands der günstigste."""
+    from .auction import auction_row
+    shared = (data.get("shared") or {}).get(realm) or {}
+    out: dict[int, dict] = {}
+    for key, e in ((data.get("realms") or {}).get(realm) or {}).items():
+        r = auction_row(key, e, {})
+        if not r["id"] or r["price"] <= 0:
+            continue
+        cur = out.get(r["id"])
+        if cur is None or r["price"] < cur["ah"]:
+            origin = shared.get(key) or {}
+            out[r["id"]] = {"ah": r["price"], "day": r["last"], "by": origin.get("by", "") if origin.get("current") else ""}
+    return out
+
+
+def unit_price(rec: dict, wid, prices: dict | None) -> tuple[int | None, str]:
+    """Günstigster Preis für ein Stück: AH (Auctionator/Freunde) oder Händler (laut Wowhead). → (Kupfer, "ah"|"vendor")"""
+    ah = ((prices or {}).get(int(wid)) or {}).get("ah")
+    buy = (rec.get("items", {}).get(str(wid)) or {}).get("buy")
+    cands = [(p, src) for p, src in ((ah, "ah"), (buy, "vendor")) if isinstance(p, int) and p > 0]
+    if not cands:
+        return None, ""
+    return min(cands, key=lambda x: (x[0], x[1] != "vendor"))
+
+
+def recipe_cost(recipe: dict, rec: dict, prices: dict | None) -> dict:
+    """Materialkosten: {"total": Kupfer der Materialien mit Preis, "parts": [(ID, Anzahl, Stückpreis|None, Quelle)],
+    "missing": Anzahl Materialien ohne Preis}."""
+    parts, total, missing = [], 0, 0
+    for wid, n in recipe.get("reagents") or []:
+        p, src = unit_price(rec, wid, prices)
+        parts.append((wid, n, p, src))
+        if p is None:
+            missing += 1
+        else:
+            total += p * n
+    return {"total": total, "parts": parts, "missing": missing}
+
+
+def recipe_value(recipe: dict, rec: dict, prices: dict | None, cost: dict | None = None) -> dict:
+    """Was das Hergestellte wert ist: {"ah": im AH (je Herstellung), "vendor": beim Händler, "profit": AH nach Gebühr
+    minus Materialkosten – nur, wenn alle Materialien einen Preis haben}."""
+    out = {"ah": None, "vendor": None, "profit": None}
+    if not recipe.get("creates"):
+        return out
+    wid = recipe["creates"][0]
+    n = recipe["creates"][1] if len(recipe["creates"]) > 1 and recipe["creates"][1] else 1
+    ah = ((prices or {}).get(int(wid)) or {}).get("ah")
+    sell = (rec.get("items", {}).get(str(wid)) or {}).get("sell")
+    if ah:
+        out["ah"] = ah * n
+    if sell:
+        out["vendor"] = sell * n
+    cost = cost or recipe_cost(recipe, rec, prices)
+    if out["ah"] and not cost["missing"] and recipe.get("reagents"):
+        out["profit"] = int(out["ah"] * (1 - AH_CUT)) - cost["total"]
+    return out

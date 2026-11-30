@@ -391,6 +391,15 @@ CASES = [
        ("Your own skill", "Set “Your skill” to your value, tick “only what I can craft already”; look at the ✓ column.",
         "Recipes show in the colour they have at your skill (orange/yellow/green/grey); too high ones disappear. "
         "✓ marks recipes a character already knows according to Leeroylink.")),
+    _c("prof-04", "professions", "auctionator",
+       ("Materialkosten", "Im Spiel das Auktionshaus mit Auctionator scannen, ausloggen; Seite Berufe öffnen, Spalte „Kosten“ anklicken, ein Rezept wählen.",
+        "Jedes Rezept zeigt seine Materialkosten (AH-Preis oder Händlerpreis, was günstiger ist); rechts steht der Preis "
+        "je Material mit Quelle, die Summe, der AH-Wert des Hergestellten und der Gewinn nach 5 % Gebühr. Die Spalte "
+        "sortiert vom günstigsten Rezept an."),
+       ("Material cost", "Scan the auction house with Auctionator in the game, log out; open Professions, click the column Cost, pick a recipe.",
+        "Every recipe shows its material cost (AH or vendor price, whichever is cheaper); on the right each material's "
+        "price with its source, the total, the AH value of the result and the profit after the 5 % cut. The column sorts "
+        "from the cheapest recipe.")),
     # ----- Hotfixes von Blizzard ------------------------------------------------------------- #
     _c("hotfix-01", "hotfixes", "",
        ("Hotfixes lesen und suchen", "Seite Hotfixes öffnen, links einen Tag wählen, dann „Druide“ und „Todesminen“ suchen.",

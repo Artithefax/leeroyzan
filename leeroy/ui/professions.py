@@ -11,7 +11,9 @@ from ..config import log, save_config
 from ..discordshare import share_text_messages
 from ..i18n import cur_lang, tr
 from ..images import cached_image, can_convert, fetch_images, icon_url
+from ..auction import auc_day_date, auctionator_savedvariables
 from ..professions import (
+    AH_CUT,
     BLOCK_PAUSE,
     DIFFICULTY,
     EDITIONS,
@@ -30,8 +32,13 @@ from ..professions import (
     known_recipes,
     load_cached,
     load_detail,
+    load_prices,
+    newest_realm,
+    price_map,
     prof_name,
     professions_for,
+    recipe_cost,
+    recipe_value,
     save_cached,
     save_detail,
     skill_for_name,
@@ -43,6 +50,14 @@ from ..wowhead import WOWHEAD_EDITIONS, WOWHEAD_LISTS, wowhead_list_more, wowhea
 from .dialogs import Placeholder
 from .discordshare import DISCORD_BTN
 from .theme import THEME
+
+def money_short(copper) -> str:
+    """Für die Liste: ab 1 Gold ohne Kupfer (1g 23s statt 1g 23s 45k)."""
+    if copper is None:
+        return ""
+    c = int(copper)
+    return fmt_money(c - c % 100 if c >= 10000 else c)
+
 
 DIFF_COLORS = {"orange": "#ff8040", "yellow": "#ffff00", "green": "#40bf40", "grey": "#9d9d9d"}
 NOT_YET = "#5b625f"               # noch nicht lernbar – dunkler als „grau“ (lernbar, bringt aber nichts mehr)
@@ -116,6 +131,8 @@ class ProfessionsPage:
         sk.bind("<KeyRelease>", lambda e: self._pf_skill_changed())
         ttk.Checkbutton(row2, text=tr("nur, was ich schon herstellen kann"), variable=self.pf_only_var,
                         command=self._pf_skill_changed, style="Plain.TCheckbutton").pack(side="left", padx=(10, 0))
+        self.pf_realm_cb = ttk.Combobox(row2, state="readonly", width=16)
+        self.pf_realm_cb.bind("<<ComboboxSelected>>", lambda e: self._pf_realm_changed())
         ttk.Label(row2, textvariable=self.pf_info_var, style="Body.TLabel", wraplength=700, justify="left").pack(
             side="left", padx=(14, 0), fill="x", expand=True)
 
@@ -124,8 +141,11 @@ class ProfessionsPage:
         left = ttk.Frame(body, width=470)
         left.pack(side="left", fill="y")
         left.pack_propagate(False)
-        frame, self.pf_tv = self._list(left, (("name", tr("Rezept")), ("lvl", tr("Stufe")), ("src", tr("Quelle")),
-                                              ("known", "✓")), (222, 64, 128, 35), stretch=("name",))
+        frame, self.pf_tv = self._list(left, (("name", tr("Rezept")), ("lvl", tr("Stufe")), ("cost", tr("Kosten")),
+                                              ("src", tr("Quelle")), ("known", "✓")), (190, 60, 88, 100, 30),
+                                       stretch=("name",))
+        for col in ("name", "lvl", "cost"):
+            self.pf_tv.heading(col, command=lambda c=col: self._pf_sort_by(c))
         frame.pack(fill="both", expand=True)
         for i, c in enumerate(QUALITY_COLORS):
             self.pf_tv.tag_configure(f"q{i}", foreground=c)
@@ -161,6 +181,10 @@ class ProfessionsPage:
             self._pf_loading: set[tuple] = set()
             self._pf_block_until = 0.0
             self._pf_img_asked: set = set()
+            self._pf_price_data: dict | None = None    # Auctionator + geteilte Preise (alle Realms)
+            self._pf_price_sig = None
+            self._pf_prices: dict = {}                 # Realm -> {ID: {"ah", "day", "by"}}
+            self._pf_sort = ("lvl", False)
 
     def _pf_tags(self):
         t, txt = THEME, self.pf_text
@@ -179,6 +203,10 @@ class ProfessionsPage:
             txt.tag_configure(f"q{i}", foreground=c)
         for k, c in DIFF_COLORS.items():
             txt.tag_configure(f"d_{k}", foreground=c, font=self.fonts["bold"])
+        txt.tag_configure("pfmoney", foreground=t["gold"])
+        txt.tag_configure("pfsum", font=self.fonts["bold"], spacing1=4)
+        txt.tag_configure("pfgain", foreground="#40bf40", font=self.fonts["bold"])
+        txt.tag_configure("pfloss", foreground="#ff6b5b", font=self.fonts["bold"])
 
     # ----- Auswahl: Beruf, Ausgabe, Filter -------------------------------------------------------- #
     def _pf_edition(self) -> str:
@@ -263,7 +291,86 @@ class ProfessionsPage:
         self._pf_fill()
         if not rec or not is_fresh(rec):
             self.profession_refresh()
+        self._pf_load_prices()
         self.after(50, lambda: self._pf_alive() and self.pf_entry.focus_set())
+
+    # ----- AH-Preise ----------------------------------------------------------------------------- #
+    def _pf_load_prices(self, force: bool = False):
+        """Preise wie auf der Seite Auktionshaus (Auctionator aller Accounts + Preise von Freunden), im Hintergrund;
+        nur neu, wenn sich die Auctionator-Dateien geändert haben."""
+        root, flavor = getattr(self, "root_path", None), getattr(self, "flavor", None)
+        try:
+            files = auctionator_savedvariables(root, flavor) if root and flavor else []
+            sig = (root, flavor, tuple((str(f), f.stat().st_mtime) for f in files))
+        except OSError:
+            sig = (root, flavor, ())
+        if not force and sig == self._pf_price_sig and self._pf_price_data is not None:
+            if self._pf_alive():
+                self._pf_fill_realms()             # nach einem Neuaufbau (Sprache) die Realm-Auswahl wieder zeigen
+            return
+        self._pf_price_sig = sig
+        days = self.ah_shared_days() if hasattr(self, "ah_shared_days") else 14
+
+        def work():                               # Lesen und erste Preisliste im Hintergrund (große Dateien)
+            data = load_prices(root, flavor, days)
+            newest = newest_realm(data)
+            return data, newest, ({newest: price_map(data, newest)} if newest else {})
+
+        def done(res, err):
+            if err:
+                log.warning("AH-Preise für die Berufe: %s", err)
+                res = ({"realms": {}, "vendor": {}, "files": 0}, "", {})
+            self._pf_price_data, self._pf_newest_realm, self._pf_prices = res
+            if self._pf_alive():
+                self._pf_fill_realms()
+                self._pf_fill()
+                r = self._pf_selected_recipe()
+                if r is not None:
+                    self._pf_show(r)
+        self.run_quiet(work, done)
+
+    def _pf_realms(self) -> list[str]:
+        return sorted((self._pf_price_data or {}).get("realms") or {})
+
+    def _pf_realm(self) -> str:
+        realms = self._pf_realms()
+        if not realms:
+            return ""
+        for want in (self.cfg.get("prof_realm"), getattr(getattr(self, "ah_realm_var", None), "get", lambda: "")()):
+            if want in realms:
+                return want
+        return getattr(self, "_pf_newest_realm", "") if getattr(self, "_pf_newest_realm", "") in realms else realms[0]
+
+    def _pf_fill_realms(self):
+        realms = self._pf_realms()
+        self.pf_realm_cb.configure(values=realms)
+        if len(realms) > 1:
+            self.pf_realm_cb.set(self._pf_realm())
+            if not self.pf_realm_cb.winfo_ismapped():
+                self.pf_realm_cb.pack(side="left", padx=(14, 0), before=self.pf_realm_cb.master.winfo_children()[-1])
+        else:
+            self.pf_realm_cb.pack_forget()
+
+    def _pf_realm_changed(self):
+        self.cfg["prof_realm"] = self.pf_realm_cb.get()
+        save_config(self.cfg)
+        self._pf_fill()
+        r = self._pf_selected_recipe()
+        if r is not None:
+            self._pf_show(r)
+
+    def _pf_price_map(self) -> dict:
+        realm = self._pf_realm()
+        if not realm:
+            return {}
+        if realm not in self._pf_prices:
+            self._pf_prices[realm] = price_map(self._pf_price_data, realm)
+        return self._pf_prices[realm]
+
+    def _pf_sort_by(self, col: str):
+        cur, desc = self._pf_sort
+        self._pf_sort = (col, not desc if col == cur else False)
+        self._pf_fill()
 
     def _pf_blocked(self) -> bool:
         return time.time() < self._pf_block_until
@@ -347,6 +454,18 @@ class ProfessionsPage:
         sk = self._pf_my_skill()
         rows = filter_recipes(rec, self.pf_q_var.get(), self._pf_filter(), sk, bool(self.pf_only_var.get()))
         known = self._pf_known()
+        prices = self._pf_price_map()
+        costs = {r["id"]: recipe_cost(r, rec, prices) for r in rows}
+        col, desc = self._pf_sort
+        if col == "name":
+            rows.sort(key=lambda r: r["name"].casefold(), reverse=desc)
+        elif col == "cost":                       # ohne Preis ans Ende, unvollständige hinter vollständige
+            priced = [r for r in rows if costs[r["id"]]["parts"] and costs[r["id"]]["total"]]
+            rest = [r for r in rows if r not in priced]
+            priced.sort(key=lambda r: (costs[r["id"]]["missing"] > 0, costs[r["id"]]["total"]), reverse=desc)
+            rows = priced + rest
+        elif desc:
+            rows.reverse()
         for r in rows:
             iid = str(r["id"])
             if iid in self._pf_rows:
@@ -356,7 +475,9 @@ class ProfessionsPage:
             q = item_quality(rec, r["creates"][0]) if r.get("creates") else r.get("quality")
             tag = f"d_{difficulty(r, sk)}" if sk is not None else (f"q{q}" if isinstance(q, int) and 0 <= q < len(QUALITY_COLORS) else "")
             who = is_known(r, known)
-            tv.insert("", "end", iid=iid, values=(r["name"], r["learnedat"] or "", src, "✓" if who else ""),
+            c = costs[r["id"]]
+            cost = (money_short(c["total"]) + (" +?" if c["missing"] else "")) if c["total"] else ("?" if c["parts"] else "")
+            tv.insert("", "end", iid=iid, values=(r["name"], r["learnedat"] or "", cost, src, "✓" if who else ""),
                       tags=(tag,) if tag else ())
             self._pf_rows[iid] = r
         self._pf_info(len(rows))
@@ -382,7 +503,25 @@ class ProfessionsPage:
             parts.append(tr("Wowhead gerade nicht erreichbar") if rec else self._pf_error_text(self._pf_errors[key]))
         elif not rec and not self.cfg.get("prof_autoload", True):
             parts.append(tr("Noch nicht geladen – „⟳ Neu laden“ holt die Rezepte von Wowhead."))
+        if rec and self._pf_price_data is not None:
+            prices = self._pf_price_map()
+            if prices:
+                last = max((p["day"] for p in prices.values()), default=0)
+                parts.append(tr("Kosten mit AH-Preisen ({0}, Stand {1})", self._pf_realm(),
+                                auc_day_date(last).strftime(tr("%d.%m.%Y")) if last else "–"))
+            else:
+                parts.append(tr("Kosten nur mit Händlerpreisen – keine Auctionator-Preise gefunden"))
         self.pf_info_var.set("  ·  ".join(parts))
+
+    def _pf_owned(self) -> dict[int, int]:
+        """Wie viel deine Charaktere davon in Taschen und Bank haben (Leeroylink)."""
+        out: dict[int, int] = {}
+        for ch in ((getattr(self, "link_state", {}) or {}).get("chars") or {}).values():
+            for where in ("bags", "bank"):
+                for k, n in (ch.get(where) or {}).items():
+                    if str(k).isdigit() and isinstance(n, int):
+                        out[int(k)] = out.get(int(k), 0) + n
+        return out
 
     def _pf_selected_recipe(self) -> dict | None:
         sel = self.pf_tv.selection() if self._pf_alive() else ()
@@ -535,10 +674,13 @@ class ProfessionsPage:
         who = is_known(r, self._pf_known())
         if who:
             txt.insert("end", tr("Bekannt bei: {0}", ", ".join(who)) + "\n", "pfrow")
-        # Materialien
+        # Materialien mit Preisen (AH oder Händler, was günstiger ist) und dem, was deine Charaktere haben
+        prices = self._pf_price_map()
+        cost = recipe_cost(r, rec, prices)
         if r.get("reagents"):
             txt.insert("end", tr("Materialien") + "\n", "pfhead")
-            for wid, n in r["reagents"]:
+            owned = self._pf_owned()
+            for wid, n, unit, src in cost["parts"]:
                 e = rec["items"].get(str(wid)) or {}
                 ic = self._pf_icon(e.get("icon", ""), 18, wanted)
                 if ic:
@@ -548,6 +690,37 @@ class ProfessionsPage:
                 rq = e.get("q")
                 self._pf_link(item_name(rec, wid), self._pf_url("item", wid),
                               ("pfrow",) + ((f"q{rq}",) if isinstance(rq, int) and 0 <= rq < len(QUALITY_COLORS) else ()))
+                if unit:
+                    txt.insert("end", "   " + fmt_money(unit * n), ("pfrow", "pfmoney"))
+                    by = (prices.get(int(wid)) or {}).get("by") if src == "ah" else ""
+                    label = tr("Händler") if src == "vendor" else (tr("AH, von {0}", by) if by else tr("AH"))
+                    each = f" · {fmt_money(unit)} " + tr("je Stück") if n > 1 else ""
+                    txt.insert("end", f"  ({label}{each})", ("pfrow", "dim"))
+                else:
+                    txt.insert("end", "   " + tr("kein Preis"), ("pfrow", "dim"))
+                if owned.get(int(wid)):
+                    txt.insert("end", "  · " + tr("du hast {0}", owned[int(wid)]), ("pfrow", "dim"))
+                txt.insert("end", "\n", "pfrow")
+            if cost["total"]:
+                txt.insert("end", tr("Materialkosten: "), ("pfrow", "pfsum"))
+                txt.insert("end", fmt_money(cost["total"]), ("pfrow", "pfsum", "pfmoney"))
+                if cost["missing"]:
+                    txt.insert("end", "  " + tr("+ {0} ohne Preis", cost["missing"]), ("pfrow", "dim"))
+                txt.insert("end", "\n", "pfrow")
+            value = recipe_value(r, rec, prices, cost)
+            if value["ah"] or value["vendor"]:
+                if value["ah"]:
+                    txt.insert("end", tr("Im AH wert: "), "pfrow")
+                    txt.insert("end", fmt_money(value["ah"]), ("pfrow", "pfmoney"))
+                if value["vendor"]:
+                    txt.insert("end", ("   ·   " if value["ah"] else "") + tr("Händler zahlt: "), "pfrow")
+                    txt.insert("end", fmt_money(value["vendor"]), ("pfrow", "pfmoney"))
+                txt.insert("end", "\n", "pfrow")
+            if value["profit"] is not None:
+                txt.insert("end", tr("Gewinn beim Verkauf im AH: "), "pfrow")
+                txt.insert("end", fmt_money(value["profit"], sign=True),
+                           ("pfrow", "pfgain" if value["profit"] >= 0 else "pfloss"))
+                txt.insert("end", "  " + tr("(nach {0} % Gebühr)", int(AH_CUT * 100)), ("pfrow", "dim"))
                 txt.insert("end", "\n", "pfrow")
         self._pf_sources(r, rec)
         txt.configure(state="disabled")
@@ -661,11 +834,20 @@ class ProfessionsPage:
         if r.get("learnedat"):
             lines.append(tr("Lernbar ab {0}", r["learnedat"]) +
                          (f" ({' / '.join(str(c) for c in r['colors'])})" if r.get("colors") else ""))
+        prices = self._pf_price_map()
+        cost = recipe_cost(r, rec, prices)
         if r.get("reagents"):
             lines.append("**" + tr("Materialien") + "**" if markdown else tr("Materialien") + ":")
-            for wid, n in r["reagents"]:
+            for wid, n, unit, src in cost["parts"]:
                 name = item_name(rec, wid)
-                lines.append(f"• {n} × " + (f"[{name}]({self._pf_url('item', wid)})" if markdown else name))
+                price = f" – {fmt_money(unit * n)}" if unit else ""
+                lines.append(f"• {n} × " + (f"[{name}]({self._pf_url('item', wid)})" if markdown else name) + price)
+            if cost["total"]:
+                lines.append(tr("Materialkosten: ") + fmt_money(cost["total"]) +
+                             (" " + tr("+ {0} ohne Preis", cost["missing"]) if cost["missing"] else ""))
+            value = recipe_value(r, rec, prices, cost)
+            if value["profit"] is not None:
+                lines.append(tr("Gewinn beim Verkauf im AH: ") + fmt_money(value["profit"], sign=True))
         codes = source_codes(r, rec)
         if codes:
             src = ", ".join(source_text(c) for c in codes)

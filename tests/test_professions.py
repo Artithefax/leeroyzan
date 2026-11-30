@@ -110,6 +110,42 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(P.entity_url("classic", "en", "spell", 2389), "https://www.wowhead.com/classic/spell=2389")
 
 
+class CostTests(unittest.TestCase):
+    def setUp(self):
+        self.rec = P.parse_skill_page(F.SKILL_197, "de")
+        self.by = {r["name"]: r for r in self.rec["recipes"]}
+        self.prices = P.price_map(F.AUCTIONATOR, "Forever")
+
+    def test_vendor_prices_from_wowhead(self):
+        self.assertEqual(self.rec["items"]["2320"], {"n": "Grober Faden", "q": 1, "icon": "inv_fabric_linen_03", "buy": 10, "sell": 2})
+        self.assertNotIn("buy", self.rec["items"]["14342"], "Mondstoff: kein Händler")
+        self.assertEqual(self.rec["items"]["2572"]["sell"], 99)
+
+    def test_prices(self):
+        self.assertEqual(P.newest_realm(F.AUCTIONATOR), "Forever")
+        self.assertEqual(self.prices[2996], {"ah": 95, "day": F.AUC_DAY, "by": ""})
+        self.assertEqual(self.prices[14048]["by"], "Tom", "price from a friend")
+        self.assertEqual(P.unit_price(self.rec, 2320, self.prices), (10, "vendor"), "vendor cheaper than AH")
+        self.assertEqual(P.unit_price(self.rec, 2996, self.prices), (95, "ah"))
+        self.assertEqual(P.unit_price(self.rec, 274030, self.prices), (None, ""))
+        self.assertEqual(P.load_prices(None, "_forever_", 14), {"realms": {}, "vendor": {}, "files": 0})
+
+    def test_cost_value_profit(self):
+        robe = P.recipe_cost(self.by["Rote Leinenrobe"], self.rec, self.prices)
+        self.assertEqual(robe, {"total": 405, "missing": 0,
+                                "parts": [(2996, 3, 95, "ah"), (2320, 2, 10, "vendor"), (2604, 2, 50, "vendor")]})
+        self.assertEqual(P.recipe_value(self.by["Rote Leinenrobe"], self.rec, self.prices),
+                         {"ah": 1500, "vendor": 99, "profit": 1425 - 405})
+        legs = self.by["Dämonenherzgamaschen"]
+        cost = P.recipe_cost(legs, self.rec, self.prices)
+        self.assertEqual((cost["total"], cost["missing"]), (3 * 180000 + 22 * 3000 + 8 * 5000, 1))
+        self.assertEqual(P.recipe_value(legs, self.rec, self.prices)["profit"], None, "no profit with a missing price")
+        self.assertEqual(P.recipe_cost(self.by["Rote Leinenrobe"], self.rec, None)["total"], 2 * 10 + 2 * 50,
+                         "without Auctionator only vendor prices")
+        self.assertEqual(P.recipe_value(self.by["Fraktionsbanner"], self.rec, self.prices),
+                         {"ah": None, "vendor": None, "profit": None})
+
+
 class LoadTests(unittest.TestCase):
     def test_fetch_cache_and_detail(self):
         rec = P.fetch_profession("forever", "de", 197, fetch=fake_fetch)
@@ -172,8 +208,9 @@ class PageTests(unittest.TestCase):
         def fetch_det(ed, lang, recipe):
             calls.append(("detail", recipe["id"]))
             return P.fetch_detail(ed, lang, recipe, fetch=fake_fetch)
-        old = (UI.fetch_profession, UI.fetch_detail)
+        old = (UI.fetch_profession, UI.fetch_detail, UI.load_prices)
         UI.fetch_profession, UI.fetch_detail = fetch_prof, fetch_det
+        UI.load_prices = lambda root, flavor, days: F.AUCTIONATOR
         errors = []
 
         class Collect(logging.Handler):
@@ -188,7 +225,8 @@ class PageTests(unittest.TestCase):
         opened = []
         app.open_link = opened.append
         app.link_state.setdefault("chars", {})["Rosa-Forever"] = {
-            "name": "Rosa", "recipes": {"Schneiderei": {"rank": 215, "max": 225, "list": {"Rote Leinenrobe": {}}}}, "skills": []}
+            "name": "Rosa", "recipes": {"Schneiderei": {"rank": 215, "max": 225, "list": {"Rote Leinenrobe": {}}}}, "skills": [],
+            "bags": {"2320": 4}, "bank": {}}
 
         def pump(sec=0.5, until=None):
             end = time.time() + sec
@@ -203,24 +241,45 @@ class PageTests(unittest.TestCase):
         try:
             self.assertIn("professions", app.pages)
             app.show_page("professions")
-            pump(3, until=lambda: app._pf_rec() is not None and app.pf_tv.get_children())
+            pump(3, until=lambda: app._pf_rec() is not None and app.pf_tv.get_children() and app._pf_price_data is not None)
+            pump(0.2)
             self.assertEqual(calls[0], ("skill", "forever", "de", 197))
             self.assertEqual(app.pf_prof_cb.get(), "Schneiderei")
             rows = app.pf_tv.get_children()
             self.assertEqual(len(rows), 7)
             self.assertEqual(app.pf_tv.item("2389", "values")[0], "Rote Leinenrobe")
-            self.assertEqual(app.pf_tv.item("2389", "values")[2], "Drop, Geangelt, Taschendiebstahl")
-            self.assertEqual(app.pf_tv.item("2389", "values")[3], "✓", "Rosa knows it")
-            self.assertEqual(app.pf_tv.item("18402", "values")[3], "")
+            self.assertEqual(app.pf_tv.item("2389", "values")[2], "4s 5k", "material cost: AH and vendor")
+            self.assertEqual(app.pf_tv.item("2389", "values")[3], "Drop, Geangelt, Taschendiebstahl")
+            self.assertEqual(app.pf_tv.item("2389", "values")[4], "✓", "Rosa knows it")
+            self.assertEqual(app.pf_tv.item("18402", "values")[4], "")
+            self.assertEqual(app.pf_tv.item("1292977", "values")[2], "64g 60s +?", "a price is missing")
+            self.assertEqual(app.pf_tv.item("12086", "values")[2], "?")
             self.assertIn("7 Rezepte", app.pf_info_var.get())
+            self.assertIn("Kosten mit AH-Preisen (Forever, Stand 30.11.2026)", app.pf_info_var.get())
+            self.assertEqual(app.pf_realm_cb.winfo_manager(), "pack", "two realms: the realm choice shows")
+            self.assertEqual(app.pf_realm_cb.get(), "Forever")
+            # nach Kosten sortieren: vollständige zuerst, dann unvollständige, ohne Preis am Ende
+            app._pf_sort_by("cost")
+            self.assertEqual(app.pf_tv.get_children()[:2], ("1229504", "2389"))
+            self.assertEqual(app.pf_tv.get_children()[-1], "12086")
+            app._pf_sort_by("lvl")
             self.assertTrue((lz.config_dir() / "professions" / "forever-de-197.json").exists())
             # Rezept wählen: Übersicht sofort, Quellen nach kurzem Warten
             app.pf_tv.selection_set("2389")
             pump(0.2)
             t = text()
             for part in ("Rote Leinenrobe", "Stellt her:", "Lernbar ab 25", " 25 ", " 85 ", "3 × Leinenstoffballen",
-                         "Muster: Rote Leinenrobe", "Bekannt bei: Rosa"):
+                         "Muster: Rote Leinenrobe", "Bekannt bei: Rosa", "2s 85k  (AH · 95k je Stück)",
+                         "2 × Grober Faden   20k  (Händler · 10k je Stück)", "Materialkosten: 4s 5k",
+                         "Im AH wert: 15s", "Händler zahlt: 99k", "Gewinn beim Verkauf im AH: +10s 20k", "du hast 4"):
                 self.assertIn(part, t)
+            # anderer Realm: andere Preise, gemerkt
+            app.pf_realm_cb.set("Alter Realm")
+            app._pf_realm_changed()
+            self.assertEqual(app.pf_tv.item("2389", "values")[2], "2s 70k")
+            self.assertEqual(app.cfg["prof_realm"], "Alter Realm")
+            app.pf_realm_cb.set("Forever")
+            app._pf_realm_changed()
             pump(2, until=lambda: ("detail", 2389) in calls and "Waldspinne" in text())
             self.assertIn("Gedroppt von (2)", text())
             self.assertIn("Waldspinne", text())
@@ -240,7 +299,8 @@ class PageTests(unittest.TestCase):
             app.profession_open_web()
             self.assertEqual(opened[-1], "https://www.wowhead.com/forever/de/spell=2389")
             app.profession_copy()
-            self.assertIn("3 × Leinenstoffballen", app.clipboard_get())
+            self.assertIn("3 × Leinenstoffballen – 2s 85k", app.clipboard_get())
+            self.assertIn("Materialkosten: 4s 5k", app.clipboard_get())
             # Lehrerrezept: genaue Lehrer von der Seite des Rezepts; zweimal anklicken = einmal laden
             app.pf_tv.selection_set("18402")
             pump(2, until=lambda: "Daryl Stack" in text() and "Gelehrt von" in text())
@@ -300,9 +360,11 @@ class PageTests(unittest.TestCase):
             pump(2, until=lambda: ("skill", "forever", "en", 197) in calls and app._pf_rec() is not None)
             self.assertEqual(app.pf_prof_cb.get(), "Tailoring")
             self.assertEqual(app.pf_src_cb.get(), "All sources")
+            self.assertEqual(app.pf_realm_cb.winfo_manager(), "pack")
+            self.assertIn("Costs with AH prices (Forever", app.pf_info_var.get())
             pump(0.3)
         finally:
-            UI.fetch_profession, UI.fetch_detail = old
+            UI.fetch_profession, UI.fetch_detail, UI.load_prices = old
             for job in app.tk.splitlist(app.tk.call("after", "info")):
                 app.after_cancel(job)
             app.destroy()
