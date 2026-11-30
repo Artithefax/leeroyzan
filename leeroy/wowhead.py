@@ -243,6 +243,7 @@ def wowhead_tooltip(kind: str, wid, edition: str) -> dict:
 # --------------------------------------------------------------------------- #
 # Listen der Seite, die Leeroyzan zeigt – Reihenfolge = Anzeige. Andere (Kommentare, Bilder …) bleiben weg.
 WOWHEAD_LISTS = {
+    "taught-by-npc": "Gelehrt von", "taught-by-item": "Gelehrt durch",
     "dropped-by": "Gedroppt von", "drops": "Beute", "sold-by": "Verkauft von", "sells": "Verkauft",
     "reward-from-q": "Belohnung von", "starts": "Beginnt Quests", "ends": "Beendet Quests", "objective-of": "Ziel von Quests",
     "created-by-spell": "Hergestellt durch", "created-by": "Hergestellt durch", "reagent-for": "Reagenz für",
@@ -251,7 +252,7 @@ WOWHEAD_LISTS = {
     "fished-in": "Geangelt in", "pick-pocketed-from": "Gestohlen von", "pickpocketing": "Taschendiebstahl",
     "disenchanting": "Entzaubern ergibt", "disenchanted-from": "Entzaubert aus", "contains": "Enthält",
     "mining": "Abbau ergibt", "herbalism": "Kräuterkunde ergibt", "skinning": "Kürschnern ergibt", "fishing": "Angeln ergibt",
-    "starts-quest": "Beginnt Quests", "quests": "Quests", "teaches": "Lehrt", "abilities": "Fähigkeiten", "criteria-of": "Teil von",
+    "starts-quest": "Beginnt Quests", "quests": "Quests", "teaches": "Lehrt", "teaches-recipe": "Lehrt", "abilities": "Fähigkeiten", "criteria-of": "Teil von",
 }
 WOWHEAD_LIST_ROWS = 5             # so viele Zeilen je Liste in der Vorschau
 LOOT_MIN_SAMPLES = 20             # Dropchancen aus weniger Beobachtungen sind Zufall – sie kommen ans Ende
@@ -353,7 +354,7 @@ def parse_wowhead_page(page: str) -> dict:
     for n, start in enumerate(starts):
         # nur bis zur nächsten Liste suchen: eine Liste ohne eigene Daten darf nie die der nächsten bekommen
         head = page[start:min(start + 4000, starts[n + 1] if n + 1 < len(starts) else len(page))]
-        lid = re.search(r"\bid:\s*'([\w-]+)'", head)
+        lid = re.search(r"""\bid:\s*["']([\w-]+)["']""", head)          # id: 'sold-by' und id: "recipes"
         if not lid or lid.group(1) not in WOWHEAD_LISTS or any(x["id"] == lid.group(1) for x in lists):
             continue
         dm = re.search(r"\bdata:\s*\[", head)

@@ -42,10 +42,13 @@ jobs:
 
       # Blizzards echte Hotfix-Seite: zeigt, was Leeroyzan daraus liest (Tage, Bereiche, Gerüst der Seite). Darf
       # scheitern (Netz, Umbau der Seite) – dann steht im Lauf eine Warnung, die Tests bleiben grün.
-      - name: Wowhead-Berufe erkunden (vorübergehend)
+      - name: Sichtprüfung Berufe (vorübergehend)
         if: ${{ !cancelled() }}
         continue-on-error: true
-        run: python tools/_prof_probe.py
+        run: |
+          which import || sudo apt-get install -y --no-install-recommends imagemagick >/dev/null
+          xvfb-run -a -s "-screen 0 1280x800x24" python tools/_shot_prof.py
+          for f in shots/*.png; do echo "SHOT-BEGIN $f"; convert "$f" -quality 78 jpg:- | base64 -w0; echo; echo "SHOT-END"; done
 
       - name: Hotfix-Seite von Blizzard lesen (live, darf scheitern)
         if: ${{ !cancelled() }}

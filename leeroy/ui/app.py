@@ -36,6 +36,7 @@ from .auction import AuctionPage
 from .builds import BuildsPage
 from .wowhead import WowheadPage
 from .hotfixes import HotfixesPage
+from .professions import ProfessionsPage
 from .settings import SettingsPage
 from .common import CommonMixin
 from .downloads import DownloadsMixin
@@ -43,7 +44,7 @@ from .install import InstallMixin
 from .selfupdate import SelfUpdateMixin
 
 
-class App(LayoutMixin, NotifyMixin, WidgetsMixin, AddonsPage, DiscoverPage, UpdatesPage, SharePage, SetsPage, SessionsPage, StatisticsMixin, AhShareMixin, MapPage, MapExtrasMixin, DiscordSharePage, LinkDataMixin, DiagnosePage, TestingPage, CharactersPage, QuestsPage, AuctionPage, BuildsPage, WowheadPage, HotfixesPage, SettingsPage, CommonMixin, DownloadsMixin, InstallMixin, SelfUpdateMixin, BaseTk):
+class App(LayoutMixin, NotifyMixin, WidgetsMixin, AddonsPage, DiscoverPage, UpdatesPage, SharePage, SetsPage, SessionsPage, StatisticsMixin, AhShareMixin, MapPage, MapExtrasMixin, DiscordSharePage, LinkDataMixin, DiagnosePage, TestingPage, CharactersPage, QuestsPage, AuctionPage, BuildsPage, WowheadPage, ProfessionsPage, HotfixesPage, SettingsPage, CommonMixin, DownloadsMixin, InstallMixin, SelfUpdateMixin, BaseTk):
     COLUMNS = ("status", "name", "title", "version", "interface", "source", "update")
     current_page = "addons"
     UPDATE_MODES = {"auto": "Automatisch installieren", "ask": "Nur nachfragen", "off": "Aus"}
