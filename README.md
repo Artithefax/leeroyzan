@@ -34,11 +34,12 @@ One window, no pop-ups. A sidebar with the game version, the pages and a big **P
 | **Auction house** | Prices from Auctionator's database (scan the auction house in the game): current minimum price, 14-day average, change, quantity and a price chart per item; filter by name, category, quality and level, find bargains, items below vendor price and what your characters own (with its worth). |
 | **Builds** | Talent planner with the original trees from Wowhead (WoW Forever, Classic, TBC, Wrath): plan builds, load and create Wowhead talent calculator links, see the skill order by level, save builds. Save Wowhead guides for offline reading and open their talent builds in the planner. **Find builds:** type a class (*Schamane*, *Druide Tank*, *Krieger Leveling*) and get the Wowhead guides for it, sorted into leveling, dungeons & raids, PvP, gear and more, with their talent builds one click away. |
 | **Wowhead** | Search Wowhead while you type and see the details right in Leeroyzan: tooltip, quick facts (price, level, start and end of a quest …) and where it comes from – dropped by (with drop chance), sold by (with price), reward from, reagent for, an NPC's loot and abilities, what a mining node yields. Click an entry to look it up; open it in the browser, keep favorites. |
-| **Tests** | The test plan for testers: 88 test points for all of Leeroyzan and Leeroylink (function, test, expected result), your result with a description, tester and date – synced between all testers through a Google Form, no account needed (see [Testing](#testing)). |
+| **Hotfixes** | Blizzard's hotfixes and patch notes right in Leeroyzan – the running *WoW: Forever* hotfix list is built in. Day by day (newest first) with areas, classes, specs and developer comments; search across everything (*Druid*, *Deadmines*, *Druid Restoration*), new and extended days marked **✦ NEW** / **✦ EXTENDED**, readable offline, copy or share to Discord. Add any other Blizzard article (patch notes) by its link. |
+| **Tests** | The test plan for testers: 91 test points for all of Leeroyzan and Leeroylink (function, test, expected result), your result with a description, tester and date – synced between all testers through a Google Form, no account needed (see [Testing](#testing)). |
 | **Diagnostics** | Lua errors per addon and version (with one-click rollback), load problems and missing dependencies, memory ranking, wishlist from the game. |
 | **Share** | A guided page with four tasks: send addons (Discord, code, `.lzlist`, `.lzpack`), take over addons from a friend, send your AH prices, take over AH prices from friends. |
 | **Sets & backups** | Addon sets (switch groups of addons on/off) and WTF backups with restore. |
-| **Settings** | WoW folder, WoW update check before *Play*, CurseForge API key, download folder, language, update options, log and data folder. |
+| **Settings** | WoW folder, WoW update check before *Play*, reporting new hotfixes, CurseForge API key, download folder, language, update options, log and data folder. |
 
 ## Features
 
@@ -107,6 +108,17 @@ The **Guard** menu works like the guards in the cities, for every map: pick clas
 
 Where the data comes from: Leeroylink 0.9 records the position every few seconds (only while it changes) as compact text in the session, plus the quest log, the finished quest IDs and an index of the game's maps. Coordinates are the game's own (percent of the zone map), the same as Questie and Wowhead use; QuestieDB's own tables (`support/<flavor>/Zones`) translate between the game's map IDs and the area IDs of Questie and Wowhead – WoW Forever has its own. Map images are downloaded from Wowhead once per zone into `Leeroyzan-Data\wowhead\img`; zones without an image are drawn as a grid.
 
+## Hotfixes
+
+The **Hotfixes** page brings Blizzard's hotfix list into Leeroyzan. Blizzard keeps one running hotfix article per game (for *WoW: Forever*: [news 24315281](https://worldofwarcraft.blizzard.com/de-de/news/24315281)) and adds each day's fixes at the top; Leeroyzan reads it in your language (German or English page), splits it into **days** (newest first), **areas** (classes, dungeons, quests …), **classes and specs** and the **developer comments**, and keeps the last state in `Leeroyzan-Data\hotfixes`, so it is readable offline.
+
+- **Search** across all days or one day: every word has to appear in the entry or in what it belongs to – *Druid* shows everything under Druid, *Druid Restoration* only that spec, *Deadmines* the dungeon's fixes. Hits are highlighted, the day list shows how many entries match per day.
+- **What's new:** while Leeroyzan runs it looks every two hours (and a little after the start). New days are announced at the top of the window (*View* opens them), the page marks them **✦ NEW**, days with added entries **✦ EXTENDED**, and the sidebar shows *Hotfixes ✦* until you have looked. Turn it off under *Settings → World of Warcraft*. The very first load only sets the starting point – nothing is "new" then.
+- **Copy text** and **Discord ↗** take exactly what the page shows (one day, all days or the search result) – Discord gets it complete in up to three posts, always with the link to the article. *Open at Blizzard ↗* opens the article in the browser.
+- **More articles:** *＋ Article …* takes the link of any Blizzard article (e.g. patch notes; `worldofwarcraft.blizzard.com/…/news/…` or `news.blizzard.com/…/article/…`); articles without dated sections are shown as one text with their headings. *Remove* takes one off the list. For everybody, without a new release: add it to [`hotfixes/articles.json`](hotfixes/articles.json) in this repository.
+
+Leeroyzan does not depend on the page's layout classes: it looks for the block with the most article text and reads headings, bold paragraphs and lists from it. `python tools/hotfix_check.py` shows what it reads from the live page; the test job on GitHub runs it as an early warning in case Blizzard rebuilds the page.
+
 ## Testing
 
 The **Tests** page is for people who test Leeroyzan before or after a release. It lists test points for every part of Leeroyzan and Leeroylink – the function, what to do, what should happen and what it needs. Testers note per point whether the function does what it should, with a short description; their name and the date are added automatically. *Save as table* exports the plan with all results as CSV.
@@ -173,6 +185,7 @@ ruff check .
 - `tests/test_gui.py` opens the window in every layout and language and shows every page (on Linux: `xvfb-run -a python -m unittest tests.test_gui`).
 - `tests/test_testing.py` checks the test plan: catalog, results, the CSV table, two testers syncing through a stand-in Google Form and through a stand-in GitHub, the GitHub sign-in with a code, and the page itself (including setting up the form).
 - `tests/test_travel.py` runs Leeroylink 0.13 in a stand-in game: waypoints from Leeroyzan's Data.lua with the arrow and world map pins, the guards menu with Leeroyzan's Guide.lua, exploration, the self-check and AH prices with their realm – and reads the saved variables back.
+- `tests/test_hotfixes.py` reads stand-ins of Blizzard's hotfix page (web components, days in boxes of their own, text only in a script, patch notes without days), checks what is new or extended, the search, copying and the Discord posts – and drives the page in the window (loading, search, a notice for new hotfixes, another article, the language switch).
 - `tests/test_mapplus.py` checks the quest route, heat map and fog, the farming planner, instance bosses and kill history, the PNG route picture for Discord, the guards data and own prices when sharing.
 - `tests/test_worldmap.py` checks the map: routes and places from the scenario, zone tables, map images, the quest layer (with a small stand-in for QuestieDB), the search and the page itself (zoom, replay, overview, search).
 - `tests/test_i18n.py`, `tests/test_static.py` and `tests/test_lua_globals.py` check translations, typical mistakes in the source and stray Lua globals (needs `luac`).
@@ -222,7 +235,7 @@ Publishing a release by hand still works: the build then starts after publishing
 
 ## Where data is stored
 
-Configuration, backups, kept previous addon versions (for *undo*), imported play sessions, caches and the log file are stored in the `Leeroyzan-Data` folder next to `Leeroyzan.exe` (*Settings → Help → Open data folder*). On Windows, the CurseForge API key, the GitHub token and the Discord webhooks are stored encrypted for your Windows account; on another PC Leeroyzan asks for them again. While installing or updating, Leeroyzan briefly uses a work folder `Interface\.leeroyzan-…` next to `AddOns` – that makes swapping folders instant and safe, and it disappears right after. The manager only reads and writes files inside the WoW `Interface\AddOns`, `Interface\AddOns_Disabled` and `WTF` folders – it never modifies the game client.
+Configuration, backups, kept previous addon versions (for *undo*), imported play sessions, caches (Wowhead, Blizzard's hotfixes) and the log file are stored in the `Leeroyzan-Data` folder next to `Leeroyzan.exe` (*Settings → Help → Open data folder*). On Windows, the CurseForge API key, the GitHub token and the Discord webhooks are stored encrypted for your Windows account; on another PC Leeroyzan asks for them again. While installing or updating, Leeroyzan briefly uses a work folder `Interface\.leeroyzan-…` next to `AddOns` – that makes swapping folders instant and safe, and it disappears right after. The manager only reads and writes files inside the WoW `Interface\AddOns`, `Interface\AddOns_Disabled` and `WTF` folders – it never modifies the game client.
 
 ## License
 

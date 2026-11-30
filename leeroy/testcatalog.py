@@ -27,6 +27,7 @@ AREAS = {
     "auction": ("Auktionshaus", "Auction house"),
     "builds": ("Builds", "Builds"),
     "wowhead": ("Wowhead", "Wowhead"),
+    "hotfixes": ("Hotfixes von Blizzard", "Hotfixes from Blizzard"),
     "map": ("Karte", "Map"),
     "travel": ("Unterwegs im Spiel", "Travel in the game"),
     "diagnose": ("Diagnose", "Diagnostics"),
@@ -367,6 +368,28 @@ CASES = [
     _c("wowhead-02", "wowhead", "",
        ("Favoriten und Browser", "Einen Eintrag zu den Favoriten und im Browser öffnen.", "Der Favorit bleibt nach dem Neustart; der Browser öffnet die richtige Seite."),
        ("Favorites and browser", "Add an entry to favorites and open it in the browser.", "The favorite stays after a restart; the browser opens the right page.")),
+    # ----- Hotfixes von Blizzard ------------------------------------------------------------- #
+    _c("hotfix-01", "hotfixes", "",
+       ("Hotfixes lesen und suchen", "Seite Hotfixes öffnen, links einen Tag wählen, dann „Druide“ und „Todesminen“ suchen.",
+        "Die WoW-Forever-Hotfixes erscheinen nach Tagen (neuester oben) mit Bereichen, Klassen und Kommentaren der "
+        "Entwickler; die Suche zeigt nur passende Einträge mit Bereich und Klasse, Treffer sind markiert."),
+       ("Read and search hotfixes", "Open the Hotfixes page, pick a day on the left, then search for druid and Deadmines.",
+        "The WoW Forever hotfixes appear by day (newest first) with areas, classes and developer comments; the search "
+        "shows only matching entries with their area and class, hits are highlighted.")),
+    _c("hotfix-02", "hotfixes", "",
+       ("Offline und Neues", "Leeroyzan ohne Internet starten und die Seite öffnen; später mit Internet, nachdem Blizzard neue Hotfixes eingetragen hat.",
+        "Offline ist der letzte Stand lesbar. Neue oder ergänzte Tage melden sich oben im Fenster, tragen ✦ NEU bzw. "
+        "✦ ERGÄNZT und „Hotfixes ✦“ in der Seitenleiste, bis man sie angesehen hat."),
+       ("Offline and what's new", "Start Leeroyzan without internet and open the page; later online, after Blizzard has added new hotfixes.",
+        "Offline the last state is readable. New or extended days are announced at the top of the window and carry "
+        "✦ NEW or ✦ EXTENDED and “Hotfixes ✦” in the sidebar until viewed.")),
+    _c("hotfix-03", "hotfixes", "discord",
+       ("Weitere Artikel und teilen", "„＋ Artikel …“ mit einem Link zu Blizzard-Patchnotes; einen Tag mit „Text kopieren“ und „Discord ↗“ teilen.",
+        "Der Artikel erscheint in der Auswahl mit seinem Titel; kopiert und in Discord geteilt wird genau das, was die "
+        "Seite gerade zeigt, mit Link zum Artikel."),
+       ("More articles and sharing", "“＋ Article …” with a link to Blizzard patch notes; share a day with “Copy text” and “Discord ↗”.",
+        "The article appears in the list with its title; copied and shared to Discord is exactly what the page shows, "
+        "with a link to the article.")),
     # ----- Karte ------------------------------------------------------------------------------- #
     _c("map-01", "map", "game",
        ("Wege und Orte", "Nach einer Sitzung die Seite Karte öffnen.",

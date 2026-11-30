@@ -19,11 +19,11 @@ class LayoutMixin:
 
     # ----- Aufbau ---------------------------------------------------------- #
     PAGES = [("addons", "Meine Addons"), ("discover", "Entdecken"), ("updates", "Updates"), ("share", "Teilen"),
-             ("sessions", "Leeroylink"), ("map", "Karte"), ("characters", "Charaktere"), ("quests", "Quests"), ("auction", "Auktionshaus"), ("builds", "Builds"), ("wowhead", "Wowhead"), ("diagnose", "Diagnose"),
+             ("sessions", "Leeroylink"), ("map", "Karte"), ("characters", "Charaktere"), ("quests", "Quests"), ("auction", "Auktionshaus"), ("builds", "Builds"), ("wowhead", "Wowhead"), ("hotfixes", "Hotfixes"), ("diagnose", "Diagnose"),
              ("tests", "Tests"), ("sets", "Sets & Backups"), ("settings", "Einstellungen")]
     # „Teilen“ steht bei den Addons direkt unter „Updates“ – dort sucht man es (Addons schicken und übernehmen)
     NAV_GROUPS = [("Addons", ("addons", "discover", "updates", "share")),
-                  ("Im Spiel", ("sessions", "map", "characters", "quests", "auction", "builds", "wowhead")),
+                  ("Im Spiel", ("sessions", "map", "characters", "quests", "auction", "builds", "wowhead", "hotfixes")),
                   ("Werkzeuge", ("diagnose", "tests", "sets", "settings"))]
     TREE_SHOWN = ("status", "name", "version", "source", "update")
 
@@ -46,6 +46,7 @@ class LayoutMixin:
         self.check_start_var = tk.BooleanVar(value=bool(self.cfg.get("check_on_start")))
         self.wow_check_var = tk.BooleanVar(value=bool(self.cfg.get("wow_update_check", True)))
         self.wow_autostart_var = tk.BooleanVar(value=bool(self.cfg.get("wow_update_autostart", True)))
+        self.hotfix_notify_var = tk.BooleanVar(value=bool(self.cfg.get("hotfix_notify", True)))
         self.wow_version_var = tk.StringVar(value="")
         self.self_update_var = tk.StringVar(value=tr(self.UPDATE_MODES.get(self.cfg.get("self_update_mode"),
                                                                             self.UPDATE_MODES["auto"])))
@@ -204,6 +205,7 @@ class LayoutMixin:
         self._page_auction()
         self._page_builds()
         self._page_wowhead()
+        self._page_hotfixes()
         self._page_diagnose()
         self._page_tests()
         self._page_share()

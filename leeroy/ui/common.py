@@ -302,6 +302,8 @@ class CommonMixin:
         if getattr(self, "wow_check_var", None) is not None:
             self.cfg["wow_update_check"] = bool(self.wow_check_var.get())
             self.cfg["wow_update_autostart"] = bool(self.wow_autostart_var.get())
+        if getattr(self, "hotfix_notify_var", None) is not None:
+            self.cfg["hotfix_notify"] = bool(self.hotfix_notify_var.get())
         label = self.self_update_var.get()
         mode = next((k for k, v in self.UPDATE_MODES.items() if tr(v) == label), "auto")
         changed = mode != self.cfg.get("self_update_mode")

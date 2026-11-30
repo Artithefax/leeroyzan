@@ -186,6 +186,37 @@ def share_text_messages(title: str, text: str, url: str = "", footer: str = "", 
     return [share_message(emb, comment, author)]
 
 
+# ----- Hotfixes von Blizzard --------------------------------------------------------------- #
+HOTFIX_COLOR = 0x148EFF           # Blizzard-Blau
+HOTFIX_PART = 3800                # Zeichen je Nachricht (Discord erlaubt 4096 in der Beschreibung)
+HOTFIX_PARTS_MAX = 3
+
+
+def share_hotfix_messages(title: str, url: str, text: str, footer: str = "", comment: str = "",
+                          author: str = "") -> list[dict]:
+    """Hotfixes eines Tages (oder was die Suche zeigt) – ganz, auf bis zu drei Nachrichten verteilt, immer mit Link
+    zum Artikel. Getrennt wird nur zwischen Zeilen."""
+    parts: list[str] = []
+    cur = ""
+    for line in (text or "").strip().splitlines():
+        if cur and len(cur) + len(line) + 1 > HOTFIX_PART:
+            parts.append(cur)
+            cur = ""
+        cur = f"{cur}\n{line}" if cur else line[:HOTFIX_PART]
+    if cur:
+        parts.append(cur)
+    parts = parts or [""]
+    if len(parts) > HOTFIX_PARTS_MAX:
+        parts = parts[:HOTFIX_PARTS_MAX]
+        parts[-1] = cut(parts[-1], HOTFIX_PART - 80) + "\n" + tr("… alles Weitere im Artikel.")
+    out = []
+    for i, part in enumerate(parts):
+        head = title if len(parts) == 1 else f"{title} ({i + 1}/{len(parts)})"
+        emb = share_embed(head, url, part, (), HOTFIX_COLOR, "", footer)
+        out.append(share_message(emb, comment if i == 0 else "", author if i == 0 else ""))
+    return out
+
+
 # ----- Charakter --------------------------------------------------------------------------- #
 def share_char_messages(c: dict, played: int = 0, sessions: int = 0, with_gold: bool = False,
                         comment: str = "", author: str = "") -> list[dict]:
