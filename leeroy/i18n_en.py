@@ -1986,7 +1986,6 @@ EN: dict[str, str] = {
     'Stellt her: {0}': 'Creates: {0}',
     'Lernbar ab {0}': 'Learnable from {0}',
     'Lernbar: keine Angabe': 'Learnable: not stated',
-    '(orange · gelb · grün · grau)': '(orange · yellow · green · grey)',
     'Bei deiner Fertigkeit {0}: ': 'At your skill {0}: ',
     'Bei deiner Fertigkeit {0}: noch nicht lernbar': 'At your skill {0}: not learnable yet',
     'Bekannt bei: {0}': 'Known by: {0}',

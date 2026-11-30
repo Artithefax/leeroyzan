@@ -45,6 +45,7 @@ from .discordshare import DISCORD_BTN
 from .theme import THEME
 
 DIFF_COLORS = {"orange": "#ff8040", "yellow": "#ffff00", "green": "#40bf40", "grey": "#9d9d9d"}
+NOT_YET = "#5b625f"               # noch nicht lernbar – dunkler als „grau“ (lernbar, bringt aber nichts mehr)
 DETAIL_ROWS = 8
 
 
@@ -85,10 +86,10 @@ class ProfessionsPage:
 
         row = ttk.Frame(page)
         row.pack(fill="x", pady=(12, 0))
-        self.pf_prof_cb = ttk.Combobox(row, state="readonly", width=20)
+        self.pf_prof_cb = ttk.Combobox(row, state="readonly", width=18)
         self.pf_prof_cb.pack(side="left")
         self.pf_prof_cb.bind("<<ComboboxSelected>>", lambda e: self._pf_prof_changed())
-        self.pf_ed_cb = ttk.Combobox(row, state="readonly", width=26,
+        self.pf_ed_cb = ttk.Combobox(row, state="readonly", width=20,
                                      values=[tr(dict(WOWHEAD_EDITIONS)[e]) for e in EDITIONS])
         self.pf_ed_cb.pack(side="left", padx=(8, 0))
         self.pf_ed_cb.current(EDITIONS.index(self._pf_edition()))
@@ -120,17 +121,17 @@ class ProfessionsPage:
 
         body = ttk.Frame(page)
         body.pack(fill="both", expand=True, pady=(8, 0))
-        left = ttk.Frame(body, width=520)
+        left = ttk.Frame(body, width=470)
         left.pack(side="left", fill="y")
         left.pack_propagate(False)
         frame, self.pf_tv = self._list(left, (("name", tr("Rezept")), ("lvl", tr("Stufe")), ("src", tr("Quelle")),
-                                              ("known", "✓")), (250, 60, 150, 40), stretch=("name",))
+                                              ("known", "✓")), (225, 55, 135, 35), stretch=("name",))
         frame.pack(fill="both", expand=True)
         for i, c in enumerate(QUALITY_COLORS):
             self.pf_tv.tag_configure(f"q{i}", foreground=c)
         for k, c in DIFF_COLORS.items():
             self.pf_tv.tag_configure(f"d_{k}", foreground=c)
-        self.pf_tv.tag_configure("d_", foreground=THEME["text_faint2"])
+        self.pf_tv.tag_configure("d_", foreground=NOT_YET)
         self.pf_tv.bind("<<TreeviewSelect>>", lambda e: self._pf_selected())
         self.pf_tv.bind("<Double-1>", lambda e: self.profession_open_web())
 
@@ -518,18 +519,17 @@ class ProfessionsPage:
         else:
             txt.insert("end", tr("Lernbar: keine Angabe"), "pfrow")
         if r.get("colors"):
-            txt.insert("end", "   ")
+            txt.insert("end", "   ", "pfrow")
             for kind, val in zip(DIFFICULTY, r["colors"]):
-                txt.insert("end", f" {val} ", f"d_{kind}")
-            txt.insert("end", "  " + tr("(orange · gelb · grün · grau)"), "dim")
-        txt.insert("end", "\n")
+                txt.insert("end", f" {val} ", ("pfrow", f"d_{kind}"))
+        txt.insert("end", "\n", "pfrow")
         sk = self._pf_my_skill()
         if sk is not None:
             d = difficulty(r, sk)
             if d:
                 txt.insert("end", tr("Bei deiner Fertigkeit {0}: ", sk), "pfrow")
-                txt.insert("end", diff_text(d), f"d_{d}")
-                txt.insert("end", "\n")
+                txt.insert("end", diff_text(d), ("pfrow", f"d_{d}"))
+                txt.insert("end", "\n", "pfrow")
             else:
                 txt.insert("end", tr("Bei deiner Fertigkeit {0}: noch nicht lernbar", sk) + "\n", "pfrow")
         who = is_known(r, self._pf_known())
@@ -577,7 +577,8 @@ class ProfessionsPage:
             self._pf_link(it["name"], self._pf_url("item", it["id"]),
                           ("pfrow",) + ((f"q{iq}",) if isinstance(iq, int) and 0 <= iq < len(QUALITY_COLORS) else ()))
             if it.get("skill"):
-                txt.insert("end", "  " + tr("(benötigt {0} {1})", prof_name(self._pf_skill(), cur_lang()), it["skill"]), "dim")
+                txt.insert("end", "  " + tr("(benötigt {0} {1})", prof_name(self._pf_skill(), cur_lang()), it["skill"]),
+                           ("pfrow", "dim"))
             txt.insert("end", "\n", "pfrow")
         zone_name = self._wh_zone_name() if hasattr(self, "_wh_zone_name") else (lambda z: "")
 

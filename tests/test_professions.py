@@ -286,7 +286,7 @@ class PageTests(unittest.TestCase):
             pump(0.3)
             self.assertEqual(len(calls), n, "no request while Wowhead wants a pause")
             app.profession_refresh(manual=True)
-            pump(1, until=lambda: len(calls) > n)
+            pump(3, until=lambda: len(calls) > n and app.banners.get("prof-load") is not None)
             self.assertIsNotNone(app.banners.get("prof-load"))
             # zurück zur Schneiderei: kommt aus dem Speicher; die Pause ist vorbei
             blocked.clear()
