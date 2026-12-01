@@ -247,23 +247,70 @@ end
 -- Button on the world map
 ----------------------------------------------------------------------
 local mapButton
+local BUTTON_SIZE = 34
+
+-- above everything the map draws itself (title bar, canvas, pins) – the map raises its parts
+-- when it opens or changes size, so this runs again each time
+local function raiseButton()
+	local wm = _G.WorldMapFrame
+	if not (mapButton and type(wm) == "table" and wm.GetFrameLevel) then return end
+	local level = tonumber(wm:GetFrameLevel()) or 1
+	for _, key in ipairs({ "BorderFrame", "ScrollContainer", "NavBar", "SidePanelToggle" }) do
+		local f = rawget(wm, key)
+		if type(f) == "table" and f.GetFrameLevel then level = math.max(level, tonumber(f:GetFrameLevel()) or 0) end
+	end
+	local strata = wm.GetFrameStrata and wm:GetFrameStrata()
+	if type(strata) == "string" then mapButton:SetFrameStrata(strata) end
+	mapButton:SetFrameLevel(level + 15)
+end
+
+local function isMaximized(wm)
+	if type(wm.IsMaximized) == "function" then
+		local ok, res = pcall(wm.IsMaximized, wm)
+		if ok then return res and true or false end
+	end
+	return wm.isMaximized and true or false
+end
+
+-- like the quest chain tab: a side tab hanging off the map's left edge, below the title bar;
+-- no room there (big map, window at the screen edge): inside the map, bottom left
+local function placeButton()
+	local wm = _G.WorldMapFrame
+	if not (mapButton and type(wm) == "table") then return end
+	mapButton:ClearAllPoints()
+	local left = wm.GetLeft and wm:GetLeft()
+	if type(left) == "number" and left > BUTTON_SIZE + 2 and not isMaximized(wm) then
+		mapButton:SetPoint("TOPRIGHT", wm, "TOPLEFT", 0, -64)
+		mapButton.where = "side"
+	else
+		local canvas = rawget(wm, "ScrollContainer")
+		canvas = (type(canvas) == "table" and canvas.GetLeft) and canvas or wm
+		mapButton:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", 8, 8)
+		mapButton.where = "inside"
+	end
+	raiseButton()
+end
+
 local function buildButton()
 	local wm = _G.WorldMapFrame
 	if mapButton or type(wm) ~= "table" or not LZ.Skin then return end
-	mapButton = LZ.Skin.IconButton(wm, { size = 26, icon = "Guard", title = T("Wachposten", "Guards"),
+	mapButton = LZ.Skin.IconButton(wm, { size = BUTTON_SIZE, icon = "Guard", title = T("Wachposten", "Guards"),
 		text = T("Wo finde ich … – Lehrer, Händler, Briefkasten, Gasthaus, Flugmeister und mehr in diesem Gebiet.",
 			"Where do I find … – trainers, vendors, mailbox, inn, flight master and more in this zone."),
 		onClick = function(self) LZ:Safe(mod.OpenMenu, mod, self) end })
-	-- in the title bar, left of the game's own buttons (maximise/minimise, close)
-	local host = (type(wm.BorderFrame) == "table" and wm.BorderFrame) or wm
-	local mm = rawget(host, "MaximizeMinimizeFrame") or rawget(wm, "MaximizeMinimizeFrame")
-	if type(mm) == "table" and mm.GetLeft then
-		mapButton:SetPoint("RIGHT", mm, "LEFT", -2, 0)
-	else
-		mapButton:SetPoint("TOPRIGHT", host, "TOPRIGHT", -58, 1)
+	if wm.HookScript then
+		wm:HookScript("OnShow", function() LZ:Safe(placeButton) end)
+		wm:HookScript("OnSizeChanged", function() LZ:Safe(placeButton) end)
 	end
-	if wm.GetFrameLevel then mapButton:SetFrameLevel((tonumber(wm:GetFrameLevel()) or 1) + 20) end
+	for _, fn in ipairs({ "Maximize", "Minimize" }) do
+		if type(wm[fn]) == "function" and _G.hooksecurefunc then
+			hooksecurefunc(wm, fn, function() LZ:Safe(placeButton) end)
+		end
+	end
+	placeButton()
 end
+
+function mod:ButtonPlace() return mapButton and mapButton.where end
 
 function mod:UpdateButton()
 	if self.enabled and self.opt.mapButton then
