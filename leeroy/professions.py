@@ -11,6 +11,11 @@ Rezeptgegenstands (sold-by, dropped-by, reward-from-q …).
 
 Wowhead fragt nach zu vielen Abrufen kurz, ob ein Mensch da ist (HTTP 403/405/429) – deshalb: je Beruf ein Abruf,
 eine Woche aufgehoben, Einzelheiten erst beim Anklicken, und nach so einer Antwort eine Pause.
+
+Seit 12/2026 lässt Wowhead Programme gar nicht mehr an die Seiten (Schutzprüfung von AWS, HTTP 202 ohne Inhalt,
+nur Browser kommen durch). Leeroyzan umgeht das nicht: Die Seite wird im Browser geöffnet und gespeichert
+(Strg+S), Leeroyzan liest die Datei (import_saved_page) – von Hand gewählt oder von selbst aus dem Download-Ordner.
+Was einmal da ist, bleibt, bis eine neuere Seite kommt.
 """
 from __future__ import annotations
 
@@ -24,7 +29,7 @@ from pathlib import Path
 from .config import config_dir, write_text_atomic
 from .wowhead import _js_end, _js_to_json, parse_wowhead_page, wowhead_base, wowhead_text
 
-CACHE_VERSION = 2                # 2: Händlerpreise (Kauf/Verkauf) je Gegenstand
+CACHE_VERSION = 3                # 2: Händlerpreise je Gegenstand; 3: Art/Platz der Gegenstände (Kategorien)
 MAX_AGE = 7 * 86400              # Berufsliste: eine Woche
 DETAIL_MAX_AGE = 14 * 86400      # Quellen eines Rezepts: zwei Wochen
 BLOCK_PAUSE = 10 * 60            # nach „Bist du ein Mensch?“ von Wowhead so lange nichts abrufen
@@ -212,6 +217,13 @@ def parse_skill_page(page: str, lang: str) -> dict:
                                       "skill": it.get("skill") if isinstance(it.get("skill"), int) else None,
                                       "source": _ints(it.get("source")), "sm": _sourcemore(it.get("sourcemore"))}
             items.setdefault(it["id"], {"n": recipe_items[it["id"]]["name"], "q": recipe_items[it["id"]]["quality"]})
+    for it in (lv.get("crafted-items") or {}).get("rows", []):       # Art des Hergestellten: für die Kategorien
+        if isinstance(it.get("id"), int):
+            e = items.setdefault(it["id"], {"n": html.unescape(str(it.get("name") or f"#{it['id']}")),
+                                            "q": it.get("quality") if isinstance(it.get("quality"), int) else None})
+            for src, dst in (("classs", "c"), ("subclass", "sc"), ("slot", "sl")):
+                if isinstance(it.get(src), int):
+                    e[dst] = it[src]
     _link_recipe_items(recipes, recipe_items, items)
     trainers = []
     for t in (lv.get("trainers") or {}).get("rows", []):
@@ -279,13 +291,95 @@ def load_cached(edition: str, lang: str, skill: int) -> dict | None:
         rec = json.loads(cache_path(edition, lang, skill).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    if not isinstance(rec, dict) or rec.get("v") != CACHE_VERSION or not isinstance(rec.get("recipes"), list):
+    if not isinstance(rec, dict) or not isinstance(rec.get("v"), int) or rec["v"] < 2 or rec["v"] > CACHE_VERSION \
+            or not isinstance(rec.get("recipes"), list):
         return None
-    return rec
+    return rec                      # auch ein älterer Stand ist besser als keiner (Wowhead lässt nicht immer abrufen)
 
 
 def is_fresh(rec: dict | None, max_age: float = MAX_AGE) -> bool:
-    return bool(rec) and time.time() - float(rec.get("fetched") or 0) < max_age
+    return bool(rec) and rec.get("v") == CACHE_VERSION and time.time() - float(rec.get("fetched") or 0) < max_age
+
+
+# ----- Gespeicherte Wowhead-Seiten einlesen (Wowhead lässt nur Browser durch) ---------------------- #
+PAGE_URL_RE = re.compile(r"wowhead\.com/(?:((?:[a-z]+-)?[a-z]+)/)?(?:(de|es|fr|it|pt|ru|ko|cn|mx)/)?skill=(\d+)")
+PAGE_EDITIONS = {"forever", "classic", "tbc", "wotlk", "cata", "mop-classic"}
+
+
+def page_identity(text: str) -> tuple[str, str, int] | None:
+    """(Ausgabe, Sprache, Beruf) einer gespeicherten Fertigkeitsseite – aus der Adresse im Kopf der Seite
+    (canonical, og:url) oder, wenn der Browser sie umgeschrieben hat, der ersten Adresse mit skill=."""
+    head = text[:300000]
+    for pat in (r'<link[^>]+rel="canonical"[^>]+href="([^"]+)"', r'<meta[^>]+property="og:url"[^>]+content="([^"]+)"',
+                r'<link[^>]+href="([^"]+)"[^>]+rel="canonical"'):
+        m = re.search(pat, head)
+        if m and PAGE_URL_RE.search(m.group(1)):
+            head = m.group(1)
+            break
+    m = PAGE_URL_RE.search(head)
+    if not m:
+        return None
+    edition, lang = m.group(1) or "", m.group(2) or ""
+    if edition in ("de", "es", "fr", "it", "pt", "ru", "ko", "cn", "mx") and not lang:
+        edition, lang = "", edition                     # wowhead.com/de/skill=… (ohne Ausgabe)
+    if edition not in PAGE_EDITIONS:
+        edition = ""
+    lang = "de" if lang == "de" else "en"
+    return edition, lang, int(m.group(3))
+
+
+def import_saved_page(path: Path) -> dict:
+    """Eine im Browser gespeicherte Fertigkeitsseite von Wowhead lesen → wie fetch_profession. ValueError, wenn es
+    keine ist oder die Rezeptliste fehlt."""
+    raw = Path(path).read_bytes()
+    text = raw.decode("utf-8", "replace")
+    ident = page_identity(text)
+    if not ident:
+        raise ValueError("Das ist keine Fertigkeitsseite von Wowhead.")
+    edition, lang, skill = ident
+    rec = parse_skill_page(text, lang)
+    rec.update({"skill": skill, "edition": edition, "lang": lang, "fetched": Path(path).stat().st_mtime,
+                "v": CACHE_VERSION, "file": Path(path).name})
+    return rec
+
+
+def downloads_dir() -> Path:
+    """Der Download-Ordner (Windows: auch wenn er verlegt wurde)."""
+    import os
+    if os.name == "nt":
+        try:
+            import ctypes
+            import uuid
+            guid = uuid.UUID("{374DE290-123F-4565-9164-39C4925E467B}")
+            buf = ctypes.c_wchar_p()
+            gid = (ctypes.c_byte * 16).from_buffer_copy(guid.bytes_le)
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(gid), 0, None, ctypes.byref(buf)) == 0:
+                path = Path(buf.value)
+                ctypes.windll.ole32.CoTaskMemFree(buf)
+                return path
+        except (OSError, AttributeError, ValueError):
+            pass
+    return Path.home() / "Downloads"
+
+
+def find_saved_pages(folder: Path, since: float = 0.0) -> list[Path]:
+    """Gespeicherte Wowhead-Fertigkeitsseiten in einem Ordner (z. B. Downloads), neuer als since."""
+    out = []
+    try:
+        files = [f for f in Path(folder).iterdir() if f.suffix.lower() in (".html", ".htm") and f.is_file()]
+    except OSError:
+        return []
+    for f in files:
+        try:
+            if f.stat().st_mtime <= since or f.stat().st_size < 20000:
+                continue
+            with open(f, "rb") as fh:
+                head = fh.read(300000).decode("utf-8", "replace")
+        except OSError:
+            continue
+        if "wowhead" in head.lower() and page_identity(head) and "Listview" in head:
+            out.append(f)
+    return sorted(out, key=lambda f: f.stat().st_mtime)
 
 
 # ----- Einzelheiten eines Rezepts (beim Anklicken) ------------------------------------------------- #
@@ -420,6 +514,119 @@ def known_recipes(chars: dict, skill: int) -> dict[str, list[str]]:
 
 def is_known(recipe: dict, known: dict) -> list[str]:
     return known.get(_recipe_key(recipe["name"]), [])
+
+
+# ----- Kategorien: was ein Rezept herstellt ----------------------------------------------------------- #
+# Spielweite Nummern (Gegenstandsklasse, Unterklasse, Platz) → Schlüssel; die Namen setzt die Oberfläche ein.
+WEAPON_KIND = {0: "axe", 1: "axe", 2: "bow", 3: "gun", 4: "mace", 5: "mace", 6: "polearm", 7: "sword", 8: "sword",
+               10: "staff", 13: "fist", 14: "misc", 15: "dagger", 16: "thrown", 18: "crossbow", 19: "wand",
+               20: "fishing"}
+WEAPON_HAND = {13: "1h", 21: "1h", 22: "1h", 17: "2h", 15: "ranged", 25: "ranged", 26: "ranged", 28: "ranged"}
+ARMOR_SLOT = {1: "head", 2: "neck", 3: "shoulder", 4: "shirt", 5: "chest", 20: "chest", 6: "waist", 7: "legs",
+              8: "feet", 9: "wrist", 10: "hands", 11: "finger", 12: "trinket", 14: "shield", 16: "back", 19: "tabard",
+              23: "offhand"}
+ARMOR_MATERIAL = {1: "cloth", 2: "leather", 3: "mail", 4: "plate"}
+CONSUMABLE = {1: "potion", 2: "elixir", 3: "flask", 4: "scroll", 5: "food", 6: "enhancement", -3: "enhancement",
+              7: "bandage"}
+TRADE = {1: "parts", 2: "explosives", 3: "devices", 4: "jewelcrafting", 5: "cloth", 6: "leather", 7: "metal",
+         8: "meat", 9: "herb", 10: "elemental", 12: "enchanting"}
+ENCHANT_RE = (re.compile(r"^(.+?) verzaubern\b", re.I), re.compile(r"^Enchant (.+?)(?: - |$)", re.I))
+
+
+def category_path(recipe: dict, rec: dict) -> tuple[str, ...]:
+    """Wohin ein Rezept in der Baumansicht gehört, z. B. ("weapon", "2h", "sword"), ("armor", "chest", "plate"),
+    ("consumable", "potion"), ("enchant", "t:Stiefel") – Verzauberungen nach dem, was sie verzaubern."""
+    made = recipe.get("creates")
+    if not made:
+        for rx in ENCHANT_RE:
+            m = rx.match(recipe.get("name") or "")
+            if m:
+                return ("enchant", "t:" + m.group(1).strip())
+        return ("other",)
+    e = (rec.get("items") or {}).get(str(made[0])) or {}
+    c, sc, sl = e.get("c"), e.get("sc"), e.get("sl")
+    if c is None:
+        return ("unknown",)
+    if c == 2:
+        hand = WEAPON_HAND.get(sl) or ("ranged" if sc in (2, 3, 16, 18, 19) else "2h" if sc in (1, 5, 6, 8, 10, 20)
+                                       else "1h")
+        return ("weapon", hand, WEAPON_KIND.get(sc, "misc"))
+    if c == 4:
+        if sc == 6 or sl == 14:
+            return ("armor", "shield")
+        slot = ARMOR_SLOT.get(sl, "misc")
+        mat = ARMOR_MATERIAL.get(sc)
+        return ("armor", slot, mat) if mat and slot not in ("neck", "finger", "trinket", "back", "shirt", "tabard") \
+            else ("armor", slot)
+    if c == 0:
+        return ("consumable", CONSUMABLE.get(sc, "other"))
+    if c == 7:
+        return ("reagent", TRADE.get(sc, "other"))
+    if c in (1, 11):
+        return ("bag",)
+    if c == 6:
+        return ("ammo",)
+    if c == 3:
+        return ("gem",)
+    if c == 16:
+        return ("glyph",)
+    return ("misc",)
+
+
+def in_category(path: tuple, want: tuple) -> bool:
+    return tuple(path[:len(want)]) == tuple(want)
+
+
+# ----- Charaktere: was einer kann und was noch kommt ------------------------------------------------- #
+def chars_with(chars: dict, skill: int) -> list[dict]:
+    """Charaktere mit diesem Beruf (Leeroylink): [{"key", "name", "rank", "max", "known": {Rezeptschlüssel}, "book"}].
+    book = False, wenn das Berufsfenster im Spiel noch nie offen war (dann ist unbekannt, was er kennt)."""
+    out = []
+    for key, c in (chars or {}).items():
+        rank, mx, known, book = None, None, set(), False
+        for prof, b in (c.get("recipes") or {}).items():
+            if skill_for_name(prof) == skill and isinstance(b, dict):
+                rank, mx, book = b.get("rank"), b.get("max"), True
+                known = {_recipe_key(n) for n in (b.get("list") or {})}
+        for sk in c.get("skills") or []:
+            if isinstance(sk, dict) and skill_for_name(sk.get("name")) == skill:
+                rank = sk.get("rank") if sk.get("rank") is not None else rank
+                mx = sk.get("max") if sk.get("max") is not None else mx
+        if rank is None and not book:
+            continue
+        out.append({"key": key, "name": c.get("name") or str(key).split("-")[0], "rank": rank or 0, "max": mx,
+                    "known": known, "book": book})
+    return sorted(out, key=lambda x: (-(x["rank"] or 0), x["name"].casefold()))
+
+
+def char_status(recipe: dict, char: dict | None) -> str:
+    """known (kennt er), learnable (jetzt lernbar), later (Fertigkeit noch zu niedrig), "" ohne Charakter."""
+    if not char:
+        return ""
+    if _recipe_key(recipe["name"]) in char["known"]:
+        return "known"
+    need = recipe.get("learnedat") or 0
+    return "learnable" if (char.get("rank") or 0) >= need else "later"
+
+
+SHOW_FILTERS = ("all", "known", "learnable", "later", "missing")
+
+
+def matches_show(status: str, show: str) -> bool:
+    if show == "all" or not status:
+        return True
+    if show == "missing":
+        return status in ("learnable", "later")
+    return status == show
+
+
+# ----- Woher die Materialien kommen ------------------------------------------------------------------ #
+def reagent_origin(wid, rec: dict) -> dict:
+    """Was Leeroyzan über ein Material weiß: {"made_by": [Rezepte dieses Berufs, die es herstellen],
+    "vendor": Kaufpreis beim Händler oder None}."""
+    made_by = [r for r in rec.get("recipes") or [] if r.get("creates") and r["creates"][0] == int(wid)]
+    e = (rec.get("items") or {}).get(str(wid)) or {}
+    return {"made_by": made_by, "vendor": e.get("buy") if isinstance(e.get("buy"), int) and e["buy"] > 0 else None}
 
 
 # ----- Materialkosten und Gewinn (Preise aus Auctionator und von Freunden) ----------------------- #

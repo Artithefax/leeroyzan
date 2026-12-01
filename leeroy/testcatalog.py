@@ -387,12 +387,14 @@ CASES = [
         "Right side: created item, skill with colour levels, materials with counts, recipe item and, after a short "
         "load, trainers, vendors, drops or quests. Every name opens the matching Wowhead page.")),
     _c("prof-03", "professions", "game",
-       ("Eigene Fertigkeit", "„Deine Fertigkeit“ auf deinen Wert setzen, „nur, was ich schon herstellen kann“ anhaken; Spalte ✓ ansehen.",
-        "Rezepte erscheinen in der Farbe, die sie bei deiner Fertigkeit haben (orange/gelb/grün/grau); zu hohe "
-        "verschwinden. ✓ markiert Rezepte, die ein Charakter laut Leeroylink schon kann."),
-       ("Your own skill", "Set “Your skill” to your value, tick “only what I can craft already”; look at the ✓ column.",
-        "Recipes show in the colour they have at your skill (orange/yellow/green/grey); too high ones disappear. "
-        "✓ marks recipes a character already knows according to Leeroylink.")),
+       ("Charakter und Status", "Im Spiel einmal das Berufsfenster öffnen; dann auf der Seite Berufe den Charakter wählen und "
+        "unter „Zeigen“ nacheinander „Kann ich herstellen“, „Jetzt lernbar“ und „Kommt noch“ wählen.",
+        "Die Fertigkeit des Charakters steht von selbst im Feld; die Spalte Status zeigt ✓, „lernbar“ oder „ab 250“, "
+        "die Filter zeigen genau diese Rezepte, in der Farbe, die sie bei der Fertigkeit haben."),
+       ("Character and status", "Open the profession window once in the game; then pick the character on the "
+        "Professions page and choose “I can craft”, “Learnable now” and “Still to come” under “Show”.",
+        "The character's skill fills in by itself; the Status column shows ✓, “learnable” or “from 250”, the filters "
+        "show exactly those recipes, in the colour they have at that skill.")),
     _c("prof-04", "professions", "auctionator",
        ("Materialkosten", "Im Spiel das Auktionshaus mit Auctionator scannen, ausloggen; Seite Berufe öffnen, Spalte „Kosten“ anklicken, ein Rezept wählen.",
         "Jedes Rezept zeigt seine Materialkosten (AH-Preis oder Händlerpreis, was günstiger ist); rechts steht der Preis "
@@ -402,6 +404,24 @@ CASES = [
         "Every recipe shows its material cost (AH or vendor price, whichever is cheaper); on the right each material's "
         "price with its source, the total, the AH value of the result and the profit after the 5 % cut. The column sorts "
         "from the cheapest recipe.")),
+    _c("prof-05", "professions", "",
+       ("Seite aus dem Browser", "Einen Beruf wählen, den Leeroyzan noch nicht hat (z. B. Schmiedekunst); „Im Browser "
+        "öffnen ↗“, dort Strg+S → in den Download-Ordner speichern; zu Leeroyzan zurück.",
+        "Ohne Abruf erscheint der Kasten „Rezepte aus dem Browser holen“; wenige Sekunden nach dem Speichern meldet "
+        "Leeroyzan „Von Wowhead eingelesen“, die Liste ist da und der Kasten verschwindet."),
+       ("Page from the browser", "Pick a profession Leeroyzan does not have yet (e.g. Blacksmithing); “Open in browser ↗”, "
+        "press Ctrl+S there → save to the Downloads folder; go back to Leeroyzan.",
+        "Without a fetch the box “Get the recipes through your browser” shows; a few seconds after saving Leeroyzan "
+        "says “Read from Wowhead”, the list is there and the box disappears.")),
+    _c("prof-06", "professions", "",
+       ("Kategorien", "Schmiedekunst: links im Baum „Waffen → Zweihand → Schwert“ wählen, dann „Rüstung → Brust“; bei "
+        "Verzauberkunst „Verzauberungen“ aufklappen.",
+        "Die Liste zeigt nur, was in die Kategorie gehört; jede Kategorie nennt ihre Anzahl. Verzauberungen sind nach "
+        "dem verzauberten Teil sortiert (Stiefel, Armschiene, Waffe …)."),
+       ("Categories", "Blacksmithing: pick “Weapons → Two-hand → Sword” in the tree on the left, then “Armor → Chest”; "
+        "for Enchanting open “Enchantments”.",
+        "The list shows only what belongs to the category; every category names its count. Enchantments are sorted by "
+        "the part they enchant (boots, bracers, weapon …).")),
     # ----- Hotfixes von Blizzard ------------------------------------------------------------- #
     _c("hotfix-01", "hotfixes", "",
        ("Hotfixes lesen und suchen", "Seite Hotfixes öffnen, links einen Tag wählen, dann „Druide“ und „Todesminen“ suchen.",
