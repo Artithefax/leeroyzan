@@ -5,6 +5,11 @@ The section of a version becomes the text of its GitHub release automatically
 
 ## 2.12.1
 
+### Leeroylink 0.13.1: Guards and Quest chain buttons in the game's style
+- **Guards** on the world map is now a round button with a city guard's helmet in the title bar, next to the map's own buttons, instead of a red text button. The tooltip says what it does.
+- **Quest chain** at the quest log and the quest giver is now a small side tab with a question mark and arrows to the left and right.
+- Both carry the little Leeroyzan shield, light up under the mouse and sink in when clicked. Leeroyzan updates Leeroylink by itself the next time WoW is closed.
+
 ### Sync between PCs: a PC full of data is no longer overwritten by a nearly empty one
 - When a PC joins the sync, the question now shows **how much data each side has** (files, size, last change) and recommends the right answer: *Upload this PC* if this PC has much more, *Take over the store* for a new or empty PC, *Merge* if both have about the same.
 - Choosing *Take over the store* although this PC has much more data asks once more before anything is replaced.

@@ -38,7 +38,7 @@ local ITEMS, CHOICE, MONEY, SPELL, UNSURE = 15, 16, 17, 18, 19
 local frame, shownID, autoShown
 local hosts = {}          -- windows the companion extends: { kind = "log"|"map"|"giver", frame =, tab = }
 local dockedTo            -- the host the window is docked to right now
-local TAB_WIDTH = 96
+local TAB_WIDTH = 38
 local nextOf, prevOf
 
 local function known(v)
@@ -626,9 +626,9 @@ local function placeTab(host)
 	local screen = UIParent.GetRight and UIParent:GetRight()
 	tab:ClearAllPoints()
 	if type(right) == "number" and type(screen) == "number" and right + TAB_WIDTH > screen then
-		tab:SetPoint("TOPRIGHT", hf, "TOPRIGHT", -34, -30)        -- no room outside: inside, below the close button
+		tab:SetPoint("TOPRIGHT", hf, "TOPRIGHT", -8, -30)         -- no room outside: inside, below the close button
 	else
-		tab:SetPoint("TOPLEFT", hf, "TOPRIGHT", -2, -64)
+		tab:SetPoint("TOPLEFT", hf, "TOPRIGHT", 0, -64)           -- like a side tab at the window's edge
 	end
 end
 
@@ -648,7 +648,10 @@ local function addHost(kind, hf)
 	local host = { kind = kind, frame = hf }
 	-- a frame of its own that is only anchored to the game's window (not a child of it):
 	-- nothing of the addon ends up inside the quest log or the map
-	host.tab = LZ.Skin.Button(UIParent, T("Questreihe", "Quest chain"), TAB_WIDTH, function() LZ:Safe(clickTab, host) end)
+	host.tab = LZ.Skin.IconButton(UIParent, { size = TAB_WIDTH, icon = "QuestChain", title = T("Questreihe", "Quest chain"),
+		text = T("Zu welcher Questreihe diese Quest gehört und was davor und danach kommt.",
+			"Which quest chain this quest belongs to and what comes before and after it."),
+		onClick = function() LZ:Safe(clickTab, host) end })
 	local strata = hf.GetFrameStrata and hf:GetFrameStrata()
 	host.tab:SetFrameStrata(type(strata) == "string" and strata or "HIGH")
 	if hf.GetFrameLevel then host.tab:SetFrameLevel((tonumber(hf:GetFrameLevel()) or 1) + 10) end
