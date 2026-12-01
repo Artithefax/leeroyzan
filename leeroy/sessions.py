@@ -470,6 +470,50 @@ def char_aliases(dbs: list[tuple[str, dict]]) -> dict[str, str]:
     return out
 
 
+PLACEHOLDER_REALM = "Forever"     # Leeroylink: Realm unbekannt (WoW Forever verbirgt ihn vor Addons), LZ.NO_REALM
+
+
+def placeholder_aliases(flavor: str, dbs: list[tuple[str, dict]]) -> dict[str, str]:
+    """„Name-Forever“ → „Name-Realm“, wenn der richtige Realm eindeutig ist: Leeroylink hat eine Sitzung unter dem
+    Platzhalter gespeichert, ohne die Umbenennung zu merken – z. B. auf einem zweiten PC vor dem ersten Abgleich.
+    Bekannt sind Realms aus den Charakteren und Sitzungen von Leeroylink und aus den archivierten Sitzungen."""
+    realms: dict[str, set[str]] = {}
+
+    def add(key) -> None:
+        if not isinstance(key, str):
+            return
+        name, _, realm = key.partition("-")
+        if name and realm and realm != PLACEHOLDER_REALM:
+            realms.setdefault(name.casefold(), set()).add(f"{name}-{realm}")
+    for _account, db in dbs:
+        for key in _map(db.get("chars")):
+            add(key)
+        for raw in _list(_map(db.get("global")).get("sessionLog")):
+            add(_map(raw).get("char"))
+    d = sessions_dir(flavor)
+    placeholders = set()
+    for f in d.glob("*.json") if d.is_dir() else []:
+        stem = f.stem.partition("_")[2]
+        if stem.endswith("-" + PLACEHOLDER_REALM):
+            placeholders.add(stem)
+        else:
+            try:
+                add(json.loads(f.read_text(encoding="utf-8")).get("char"))
+            except (OSError, ValueError, AttributeError):
+                continue
+    for _account, db in dbs:
+        placeholders |= {k for k in _map(db.get("chars")) if isinstance(k, str) and k.endswith("-" + PLACEHOLDER_REALM)}
+        placeholders |= {_map(r).get("char") for r in _list(_map(db.get("global")).get("sessionLog"))
+                         if str(_map(r).get("char") or "").endswith("-" + PLACEHOLDER_REALM)}
+    out = {}
+    for key in placeholders:
+        name = key[:-len(PLACEHOLDER_REALM) - 1]
+        found = realms.get(name.casefold(), set())
+        if len(found) == 1:
+            out[key] = next(iter(found))
+    return out
+
+
 def _apply_alias(s: dict, aliases: dict[str, str]) -> bool:
     new = aliases.get(s.get("char"))
     if not new:
@@ -526,7 +570,7 @@ def import_link_sessions(root: str, flavor: str) -> dict:
             continue
         result["files"] += 1
         dbs.append((account, db))
-    aliases = char_aliases(dbs)
+    aliases = {**placeholder_aliases(flavor, dbs), **char_aliases(dbs)}   # was Leeroylink selbst gemerkt hat, gilt
     result["renamed"] = migrate_char_aliases(flavor, aliases)
     for account, db in dbs:
         for s in sessions_in_db(db, flavor, account):
