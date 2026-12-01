@@ -82,6 +82,9 @@ class CommonMixin:
         if running:
             self.info(tr("WoW läuft bereits ({0}).", ', '.join(running)))
             return
+        sync_first = getattr(self, "_sync_before_play", None)       # Sync zwischen PCs: erst den neuesten Stand holen
+        if sync_first and sync_first(lambda: self.start_wow(check=check)):
+            return
         if self.busy:
             self.info(tr("Bitte warten, bis „{0}“ fertig ist – sonst ändert Leeroyzan Addons, während WoW sie lädt.",
                          self.busy_label))

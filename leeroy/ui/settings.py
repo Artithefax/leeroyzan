@@ -51,6 +51,8 @@ class SettingsPage:
                   text=tr("Das Update selbst lädt immer die Battle.net-App. Damit sie es ohne Klick installiert, schalte "
                           "in ihren Einstellungen bei den Downloads die automatischen Updates ein.")).pack(anchor="w", pady=(6, 0))
         self._show_wow_version()
+        sybox = self._card_box(lf, pady=(12, 0), title=tr("Sync zwischen PCs"))
+        self._w_sync(sybox).pack(fill="x")
         cbox = self._card_box(lf, pady=(12, 0), title="CurseForge")
         self.cf_key_widget = self._w_cf_key(cbox, panel=True)
         self.cf_key_widget.pack(fill="x")

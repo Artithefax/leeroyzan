@@ -36,11 +36,11 @@ One window, no pop-ups. A sidebar with the game version, the pages and a big **P
 | **Wowhead** | Search Wowhead while you type and see the details right in Leeroyzan: tooltip, quick facts (price, level, start and end of a quest …) and where it comes from – dropped by (with drop chance), sold by (with price), reward from, reagent for, an NPC's loot and abilities, what a mining node yields. Click an entry to look it up; open it in the browser, keep favorites. |
 | **Professions** | A professions wiki from Wowhead: every recipe of a profession (Tailoring, Blacksmithing, Alchemy … also Cooking, First Aid, Mining) with materials, the skill it is learnable at and its orange/yellow/green/grey levels, and where it comes from – trainer (with cost), vendor, drop, quest, with the recipe item. Search recipes, materials and vendors, filter by source, enter your skill to see the colours, ✓ marks what your characters already know. Material cost and profit from your auction house prices. Every name links to Wowhead. |
 | **Hotfixes** | Blizzard's hotfixes and patch notes right in Leeroyzan – the running *WoW: Forever* hotfix list is built in. Day by day (newest first) with areas, classes, specs and developer comments; search across everything (*Druid*, *Deadmines*, *Druid Restoration*), new and extended days marked **✦ NEW** / **✦ EXTENDED**, readable offline, copy or share to Discord. Add any other Blizzard article (patch notes) by its link. |
-| **Tests** | The test plan for testers: 95 test points for all of Leeroyzan and Leeroylink (function, test, expected result), your result with a description, tester and date – synced between all testers through a Google Form, no account needed (see [Testing](#testing)). |
+| **Tests** | The test plan for testers: 101 test points for all of Leeroyzan and Leeroylink (function, test, expected result), your result with a description, tester and date – synced between all testers through a Google Form, no account needed (see [Testing](#testing)). |
 | **Diagnostics** | Lua errors per addon and version (with one-click rollback), load problems and missing dependencies, memory ranking, wishlist from the game. |
 | **Share** | A guided page with four tasks: send addons (Discord, code, `.lzlist`, `.lzpack`), take over addons from a friend, send your AH prices, take over AH prices from friends. |
 | **Sets & backups** | Addon sets (switch groups of addons on/off) and WTF backups with restore. |
-| **Settings** | WoW folder, WoW update check before *Play*, reporting new hotfixes, CurseForge API key, download folder, language, update options, log and data folder. |
+| **Settings** | WoW folder, WoW update check before *Play*, reporting new hotfixes, **sync between your PCs** (see [Sync between PCs](#sync-between-pcs)), CurseForge API key, download folder, language, update options, log and data folder. |
 
 ## Features
 
@@ -56,6 +56,7 @@ One window, no pop-ups. A sidebar with the game version, the pages and a big **P
 - Addon sets: save groups of addons and switch between them with one click
 - Enable/disable addons, warn when WoW is running
 - WTF backups (manual and automatic before updates) with restore
+- **Sync between PCs:** playing on a desktop and a laptop? Your addon data, Leeroylink data, sessions, guides, builds and sets travel along through a cloud folder or a private GitHub repository, and missing addons are installed on the other PC (see [Sync between PCs](#sync-between-pcs))
 - Share addon selections with friends as `.lzpack` packages (saved straight to your download folder)
 - Share **download lists** (`.lzlist` file or a plain-text code that fits into Discord/SMS messages)
 - Share **AH prices** with friends: your Auctionator scans as a `.lzprices` file in Discord, every price with the time it was seen; taken-over prices merge by timestamp and stop counting after 7 days (adjustable)
@@ -92,6 +93,25 @@ Leeroyzan comes with its own companion addon, **Leeroylink** (folder `Leeroylink
 **Realm:** since the same hotfix WoW Forever gives addons no realm name. Leeroylink keeps saving each character under the realm it had before (a new character under the realm last played on that account), and moves anything Leeroylink 0.10 saved under *Name-Forever* back to the real character; Leeroyzan renames its archived sessions to match.
 
 How it works: WoW addons cannot open network connections or write files, so the addon keeps its data in its *SavedVariables* (`WTF\Account\<account>\SavedVariables\Leeroylink.lua`, the newest 30 sessions), which WoW writes on logout and on `/reload`. Leeroyzan watches that file, **only reads it** and stores each session as a JSON file in `Leeroyzan-Data\sessions\<game version>`. A `/reload` or logging back in with the same character within 15 minutes continues the same session. If Leeroyzan is open while you play, the summary appears as soon as the game is closed; otherwise on the next start. In the game, `/lz session` shows the current session.
+
+## Sync between PCs
+
+Blizzard keeps your level, gear, gold, quests and talents on its servers – that part follows you anyway. What stays behind on a PC is everything your addons and Leeroyzan saved there. *Settings → Sync between PCs* brings it along:
+
+- **Leeroyzan data:** sessions and statistics, saved guides and builds, friends' auction house prices, addon sets, statistics templates, game waypoints.
+- **Leeroylink data:** characters with bags and bank, notes, tasks, loot diary, prices, the explored map. If you played on both PCs without syncing in between, both versions are **merged** – each character from the PC it was played on last, sessions, loot and prices from both, recipes joined.
+- **Data of all addons:** every `SavedVariables` file in the `WTF` folder (account and character) and the addon selection per character (`AddOns.txt`); the newer version of a file wins. Graphics settings, key bindings and the WoW folder stay per PC.
+- **Missing addons:** what you install on one PC is installed on the other one – from CurseForge or GitHub, addons without a source travel as a package (up to 50 MB). Removing an addon on one PC does not remove it on the others.
+
+**Two ways:** a **cloud folder** (OneDrive, Google Drive, Dropbox or a NAS – Leeroyzan suggests the ones it finds) or a **private GitHub repository** (a token with the `repo` permission; leave the repository empty and Leeroyzan creates `<you>/leeroyzan-sync` as a private repository; public repositories are refused). The token is stored encrypted for your Windows account.
+
+**When:** right after Leeroyzan starts, before *Play* (WoW starts once the newest state is there – or at once with *Start without waiting*), after you quit WoW and otherwise every five minutes. WoW files are only synced while WoW is closed, because WoW rewrites them when you log out; Leeroyzan data also syncs while you play. Start WoW with *Play* and leave Leeroyzan running for a moment after playing, then the other PC always gets the newest state.
+
+**First connection:** when the store already holds another PC's state, Leeroyzan asks how this PC joins: *take over the state from the store* (for a new PC), *merge* (newer file wins) or *upload this PC*.
+
+**Nothing is lost:** whatever a sync overwrites (or a version that lost against a newer one) is kept for 14 days under `Leeroyzan-Data\sync\vorher` (*Previous versions*). Deleting a guide or session on one PC deletes it on the others; WoW files are never deleted by the sync.
+
+**How it works:** the store holds one small file per PC (which files it has, with checksum and time, and its addon list) and the file contents named by their checksum, gzip-compressed. Each PC only writes its own file, so two PCs never overwrite each other even while the cloud service is still busy; a file that has not fully arrived yet is noticed by its checksum and simply comes with the next sync. Per file Leeroyzan compares three states – here, in the store, and at the last sync on this PC – so it knows which side changed. Contents no PC needs any more are removed after three days; a GitHub repository starts its history over every 14 days so it stays small. Copying the portable Leeroyzan folder to another PC is fine: the sync recognises the other PC and asks how it joins.
 
 ## Map
 
@@ -250,7 +270,7 @@ Publishing a release by hand still works: the build then starts after publishing
 
 ## Where data is stored
 
-Configuration, backups, kept previous addon versions (for *undo*), imported play sessions, caches (Wowhead, professions, Blizzard's hotfixes) and the log file are stored in the `Leeroyzan-Data` folder next to `Leeroyzan.exe` (*Settings → Help → Open data folder*). On Windows, the CurseForge API key, the GitHub token and the Discord webhooks are stored encrypted for your Windows account; on another PC Leeroyzan asks for them again. While installing or updating, Leeroyzan briefly uses a work folder `Interface\.leeroyzan-…` next to `AddOns` – that makes swapping folders instant and safe, and it disappears right after. The manager only reads and writes files inside the WoW `Interface\AddOns`, `Interface\AddOns_Disabled` and `WTF` folders – it never modifies the game client.
+Configuration, backups, kept previous addon versions (for *undo*), imported play sessions, the sync state and previous versions from syncing (`sync`), caches (Wowhead, professions, Blizzard's hotfixes) and the log file are stored in the `Leeroyzan-Data` folder next to `Leeroyzan.exe` (*Settings → Help → Open data folder*). On Windows, the CurseForge API key, the GitHub tokens and the Discord webhooks are stored encrypted for your Windows account; on another PC Leeroyzan asks for them again. While installing or updating, Leeroyzan briefly uses a work folder `Interface\.leeroyzan-…` next to `AddOns` – that makes swapping folders instant and safe, and it disappears right after. The manager only reads and writes files inside the WoW `Interface\AddOns`, `Interface\AddOns_Disabled` and `WTF` folders – it never modifies the game client.
 
 ## License
 

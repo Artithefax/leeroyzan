@@ -42,9 +42,10 @@ from .common import CommonMixin
 from .downloads import DownloadsMixin
 from .install import InstallMixin
 from .selfupdate import SelfUpdateMixin
+from .sync import SyncMixin
 
 
-class App(LayoutMixin, NotifyMixin, WidgetsMixin, AddonsPage, DiscoverPage, UpdatesPage, SharePage, SetsPage, SessionsPage, StatisticsMixin, AhShareMixin, MapPage, MapExtrasMixin, DiscordSharePage, LinkDataMixin, DiagnosePage, TestingPage, CharactersPage, QuestsPage, AuctionPage, BuildsPage, WowheadPage, ProfessionsPage, HotfixesPage, SettingsPage, CommonMixin, DownloadsMixin, InstallMixin, SelfUpdateMixin, BaseTk):
+class App(LayoutMixin, NotifyMixin, WidgetsMixin, AddonsPage, DiscoverPage, UpdatesPage, SharePage, SetsPage, SessionsPage, StatisticsMixin, AhShareMixin, MapPage, MapExtrasMixin, DiscordSharePage, LinkDataMixin, DiagnosePage, TestingPage, CharactersPage, QuestsPage, AuctionPage, BuildsPage, WowheadPage, ProfessionsPage, HotfixesPage, SettingsPage, CommonMixin, DownloadsMixin, InstallMixin, SelfUpdateMixin, SyncMixin, BaseTk):
     COLUMNS = ("status", "name", "title", "version", "interface", "source", "update")
     current_page = "addons"
     UPDATE_MODES = {"auto": "Automatisch installieren", "ask": "Nur nachfragen", "off": "Aus"}
@@ -83,6 +84,7 @@ class App(LayoutMixin, NotifyMixin, WidgetsMixin, AddonsPage, DiscoverPage, Upda
 
         if not self.cfg["wow_root"]:
             self.cfg["wow_root"] = find_wow_root()
+        self._sync_init()
         if self.cfg.get("language") not in LANGUAGES:
             self.cfg["language"] = detect_language()
             save_config(self.cfg)
@@ -107,6 +109,8 @@ class App(LayoutMixin, NotifyMixin, WidgetsMixin, AddonsPage, DiscoverPage, Upda
         self.after(4000, self._watch_presence)
         self.after(45000, self._watch_hotfixes)        # neue Hotfixes von Blizzard? (danach alle zwei Stunden)
         self.after(900, self._report_self_update)
+        self.after(6000, self._sync_start)             # Sync zwischen PCs: gleich nach dem Start …
+        self.after(self.SYNC_POLL_MS, self._watch_sync)  # … und nach dem Spielen, sonst alle paar Minuten
         if self.cfg.get("self_update_mode") != "off":
             self.after(1500, lambda: self.check_manager_update(silent=True))
         self.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -126,7 +130,8 @@ class App(LayoutMixin, NotifyMixin, WidgetsMixin, AddonsPage, DiscoverPage, Upda
         Rückgängig-Versionen aufräumen, Hinweis auf nicht lesbare Schlüssel."""
         if SECRETS_LOST:
             names = {"github_token": "GitHub-Token", "curseforge_key": "CurseForge-API-Key", "discord_webhook": "Discord-Webhook",
-                     "discord_share_webhook": "Discord-Webhook (Teilen)", "test_github_token": "GitHub-Anmeldung (Testen)"}
+                     "discord_share_webhook": "Discord-Webhook (Teilen)", "test_github_token": "GitHub-Anmeldung (Testen)",
+                     "sync_github_token": "GitHub-Token (Sync)"}
             self.notify(tr("Deine gespeicherten Zugangsdaten ({0}) stammen von einem anderen PC oder Windows-Konto und "
                            "ließen sich hier nicht entschlüsseln. Bitte in den Einstellungen neu eingeben.",
                            ", ".join(names.get(k, k) for k in SECRETS_LOST)), "warn",
