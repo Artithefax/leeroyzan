@@ -145,6 +145,14 @@ class TravelTests(unittest.TestCase):
         labels = [str(e.info.text) for e in lua_items(self.g.STUB.menu)]
         self.assertIn("Wachposten", labels[0])
         self.assertIn("Berufslehrer", labels)
+        # Knopf: als Seitenreiter links an der Karte, bei großer Karte unten links in der Karte
+        self.run_lua("WorldMapFrame.GetLeft = function() return 300 end; WorldMapFrame:Hide(); WorldMapFrame:Show()")
+        self.assertEqual(g.ButtonPlace(g), "side")
+        self.run_lua("WorldMapFrame.IsMaximized = function() return true end; WorldMapFrame:Hide(); WorldMapFrame:Show()")
+        self.assertEqual(g.ButtonPlace(g), "inside")
+        self.run_lua("WorldMapFrame.IsMaximized = function() return false end; WorldMapFrame.GetLeft = function() return 10 end;"
+                     " WorldMapFrame:Hide(); WorldMapFrame:Show()")
+        self.assertEqual(g.ButtonPlace(g), "inside", "map at the screen edge: no room outside")
         g.ShowAll(g, "service:inn")
         self.run_lua("STUB.worldMap = 1429; WorldMapFrame:Hide(); WorldMapFrame:Show()")
         self.assertEqual(self.way.shownMarks, 1, "the inn of Elwynn as a dot")

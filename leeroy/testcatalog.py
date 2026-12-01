@@ -507,10 +507,14 @@ CASES = [
        ("Quest route in the game", "Send a quest route to the game as waypoints in Leeroyzan; /reload; walk the route.",
         "The stops are numbered on the world map; the arrow leads in order.")),
     _c("travel-05", "travel", "game questie",
-       ("Wachposten im Spiel", "Weltkarte öffnen → Knopf „Wachposten“ → Berufslehrer → Eintrag wählen; außerdem /lz wache schneider.",
-        "Das Menü zeigt die nächsten Orte; ein Klick setzt Pin und Pfeil; „Alle auf der Weltkarte zeigen“ setzt Punkte."),
-       ("Guards in the game", "Open the world map → Guards button → Profession trainers → pick an entry; also /lz guard tailor.",
-        "The menu shows the nearest places; a click sets pin and arrow; Show all on the world map sets dots.")),
+       ("Wachposten im Spiel", "Weltkarte öffnen → Helm-Knopf links an der Karte → Berufslehrer → Eintrag wählen; "
+        "Karte groß machen; außerdem /lz wache schneider.",
+        "Der Knopf hängt links am Kartenrand, bei großer Karte unten links in der Karte, nie dahinter. Das Menü zeigt "
+        "die nächsten Orte; ein Klick setzt Pin und Pfeil; „Alle auf der Weltkarte zeigen“ setzt Punkte."),
+       ("Guards in the game", "Open the world map → helmet button on the map's left edge → Profession trainers → pick an "
+        "entry; maximise the map; also /lz guard tailor.",
+        "The button hangs on the map's left edge, with the big map bottom left inside it, never behind it. The menu "
+        "shows the nearest places; a click sets pin and arrow; Show all on the world map sets dots.")),
     _c("travel-06", "travel", "game",
        ("Wegpunkte in Städten und Instanzen", "Einen Wegpunkt in einer Hauptstadt setzen; eine Instanz betreten.",
         "In der Stadt passt die Lage; in der Instanz sagt der Pfeil „keine Richtung hier“ statt falsch zu zeigen."),

@@ -3,6 +3,12 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.12.2
+
+### Leeroylink 0.13.2: the Guards button has its own place
+- The **Guards** button no longer sits in the map's title bar (where it could slip behind the map). It now hangs as a side tab on the **left edge of the world map**, like the Quest chain tab on the quest window – a bit larger and always above the map frame.
+- With the big (maximised) map or a map at the screen edge it moves **inside the map, bottom left**. It follows when the map changes size.
+
 ## 2.12.1
 
 ### Professions wiki: categories, your character, and pages from the browser
