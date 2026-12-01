@@ -3,8 +3,9 @@ Links zu Wowhead. (Mixin, wird in App eingemischt)."""
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
-from tkinter import ttk
+from tkinter import filedialog, ttk
 import tkinter as tk
 
 from ..config import log, save_config
@@ -20,7 +21,16 @@ from ..professions import (
     SM_KINDS,
     SOURCES,
     WowheadBlocked,
+    category_path,
+    char_status,
+    chars_with,
     difficulty,
+    downloads_dir,
+    find_saved_pages,
+    import_saved_page,
+    in_category,
+    matches_show,
+    reagent_origin,
     entity_url,
     fetch_detail,
     fetch_profession,
@@ -46,7 +56,7 @@ from ..professions import (
     source_codes,
 )
 from ..reports import QUALITY_COLORS, fmt_money
-from ..wowhead import WOWHEAD_EDITIONS, WOWHEAD_LISTS, wowhead_list_more, wowhead_list_rows
+from ..wowhead import WOWHEAD_EDITIONS, WOWHEAD_LISTS, WowheadChallenge, wowhead_list_more, wowhead_list_rows
 from .dialogs import Placeholder
 from .discordshare import DISCORD_BTN
 from .theme import THEME
@@ -80,6 +90,43 @@ def filter_labels() -> list[tuple[str, str]]:
             ("drop", tr("Drop")), ("quest", tr("Quest")), ("none", tr("Ohne Angabe"))]
 
 
+def show_labels() -> list[tuple[str, str]]:
+    return [("all", tr("Alles")), ("known", tr("Kann ich herstellen")), ("learnable", tr("Jetzt lernbar")),
+            ("later", tr("Kommt noch (Fertigkeit zu niedrig)")), ("missing", tr("Noch nicht gelernt"))]
+
+
+CAT_ORDER = ("weapon", "armor", "consumable", "reagent", "enchant", "bag", "ammo", "gem", "glyph", "misc", "other",
+             "unknown")
+
+
+def cat_label(key: str) -> str:
+    """Name eines Knotens im Kategorienbaum (Schlüssel aus professions.category_path)."""
+    if key.startswith("t:"):
+        return key[2:]
+    return {"weapon": tr("Waffen"), "armor": tr("Rüstung"), "consumable": tr("Verbrauchbares"),
+            "reagent": tr("Handwerkswaren"), "enchant": tr("Verzauberungen"), "bag": tr("Taschen & Köcher"),
+            "ammo": tr("Munition"), "gem": tr("Edelsteine"), "glyph": tr("Glyphen"), "misc": tr("Verschiedenes"),
+            "other": tr("Sonstiges"), "unknown": tr("Ohne Einteilung"),
+            "1h": tr("Einhand"), "2h": tr("Zweihand"), "ranged": tr("Fernkampf"),
+            "axe": tr("Axt"), "bow": tr("Bogen"), "gun": tr("Schusswaffe"), "mace": tr("Streitkolben"),
+            "polearm": tr("Stangenwaffe"), "sword": tr("Schwert"), "staff": tr("Stab"), "fist": tr("Faustwaffe"),
+            "dagger": tr("Dolch"), "thrown": tr("Wurfwaffe"), "crossbow": tr("Armbrust"), "wand": tr("Zauberstab"),
+            "fishing": tr("Angelrute"),
+            "head": tr("Kopf"), "neck": tr("Hals"), "shoulder": tr("Schultern"), "shirt": tr("Hemd"),
+            "chest": tr("Brust"), "waist": tr("Taille"), "legs": tr("Beine"), "feet": tr("Füße"),
+            "wrist": tr("Handgelenke"), "hands": tr("Hände"), "finger": tr("Finger"), "trinket": tr("Schmuckstück"),
+            "shield": tr("Schild"), "back": tr("Rücken"), "tabard": tr("Wappenrock"), "offhand": tr("Nebenhand"),
+            "cloth": tr("Stoff"), "leather": tr("Leder"), "mail": tr("Kette"), "plate": tr("Platte"),
+            "potion": tr("Tränke"), "elixir": tr("Elixiere"), "flask": tr("Fläschchen"), "scroll": tr("Schriftrollen"),
+            "food": tr("Essen & Trinken"), "enhancement": tr("Gegenstandsverbesserungen"), "bandage": tr("Verbände"),
+            "parts": tr("Teile"), "explosives": tr("Sprengstoff"), "devices": tr("Geräte"),
+            "jewelcrafting": tr("Juwelierskunst"), "metal": tr("Metall & Stein"), "meat": tr("Fleisch"),
+            "herb": tr("Kräuter"), "elemental": tr("Elementar"), "enchanting": tr("Verzauberkunst")}.get(key, key)
+
+
+STATUS_COLORS = {"known": "#40bf40", "learnable": "#ffd100", "later": "#8a8f8c"}
+
+
 class ProfessionsPage:
     """Teil des Hauptfensters (wird in App eingemischt)."""
 
@@ -91,7 +138,6 @@ class ProfessionsPage:
         self._pf_init_state()
         self.pf_q_var = tk.StringVar()
         self.pf_skill_var = tk.StringVar(value=str(self.cfg.get("prof_my_skill") or ""))
-        self.pf_only_var = tk.BooleanVar(value=bool(self.cfg.get("prof_only_makeable", False)))
         self.pf_info_var = tk.StringVar(value="")
         self._pf_rows: dict[str, dict] = {}
         self._pf_search_job = None
@@ -122,27 +168,51 @@ class ProfessionsPage:
         ttk.Button(row, text=tr("⟳ Neu laden"), command=lambda: self.profession_refresh(manual=True)).pack(
             side="left", padx=(8, 0))
 
+        ttk.Button(row, text=tr("Seite einlesen …"), command=self.profession_import_dialog).pack(side="left", padx=(8, 0))
+
         row2 = ttk.Frame(page)
         row2.pack(fill="x", pady=(8, 0))
-        ttk.Label(row2, text=tr("Deine Fertigkeit:"), style="Body.TLabel").pack(side="left")
+        ttk.Label(row2, text=tr("Charakter:"), style="Body.TLabel").pack(side="left")
+        self.pf_char_cb = ttk.Combobox(row2, state="readonly", width=22)
+        self.pf_char_cb.pack(side="left", padx=(6, 0))
+        self.pf_char_cb.bind("<<ComboboxSelected>>", lambda e: self._pf_char_changed())
+        ttk.Label(row2, text=tr("Fertigkeit:"), style="Body.TLabel").pack(side="left", padx=(12, 0))
         sk = ttk.Spinbox(row2, from_=0, to=525, width=5, textvariable=self.pf_skill_var,
                          command=self._pf_skill_changed)
         sk.pack(side="left", padx=(6, 0))
         sk.bind("<KeyRelease>", lambda e: self._pf_skill_changed())
-        ttk.Checkbutton(row2, text=tr("nur, was ich schon herstellen kann"), variable=self.pf_only_var,
-                        command=self._pf_skill_changed, style="Plain.TCheckbutton").pack(side="left", padx=(10, 0))
+        ttk.Label(row2, text=tr("Zeigen:"), style="Body.TLabel").pack(side="left", padx=(12, 0))
+        self.pf_show_cb = ttk.Combobox(row2, state="readonly", width=30, values=[lab for _, lab in show_labels()])
+        self.pf_show_cb.pack(side="left", padx=(6, 0))
+        keys = [k for k, _ in show_labels()]
+        self.pf_show_cb.current(keys.index(self.cfg.get("prof_show")) if self.cfg.get("prof_show") in keys else 0)
+        self.pf_show_cb.bind("<<ComboboxSelected>>", lambda e: self._pf_show_changed())
         self.pf_realm_cb = ttk.Combobox(row2, state="readonly", width=16)
         self.pf_realm_cb.bind("<<ComboboxSelected>>", lambda e: self._pf_realm_changed())
         ttk.Label(page, textvariable=self.pf_info_var, style="Body.TLabel", wraplength=900, justify="left").pack(
             anchor="w", fill="x", pady=(6, 0))
+        self._pf_import_box(page)
 
         body = ttk.Frame(page)
         body.pack(fill="both", expand=True, pady=(8, 0))
+        self.pf_body = body
+        tree_box = ttk.Frame(body, width=220)
+        tree_box.pack(side="left", fill="y")
+        tree_box.pack_propagate(False)
+        self.pf_cat_tv = ttk.Treeview(tree_box, show="tree", selectmode="browse")
+        sb = ttk.Scrollbar(tree_box, orient="vertical", command=self.pf_cat_tv.yview)
+        self.pf_cat_tv.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        self.pf_cat_tv.pack(side="left", fill="both", expand=True)
+        self.pf_cat_tv.column("#0", width=200, stretch=True)
+        self.pf_cat_tv.bind("<<TreeviewSelect>>", lambda e: self._pf_cat_selected())
+        self.pf_cat_tv.bind("<<TreeviewOpen>>", lambda e: self._pf_cat_toggled(True))
+        self.pf_cat_tv.bind("<<TreeviewClose>>", lambda e: self._pf_cat_toggled(False))
         left = ttk.Frame(body, width=470)
-        left.pack(side="left", fill="y")
+        left.pack(side="left", fill="y", padx=(10, 0))
         left.pack_propagate(False)
         frame, self.pf_tv = self._list(left, (("name", tr("Rezept")), ("lvl", tr("Stufe")), ("cost", tr("Kosten")),
-                                              ("src", tr("Quelle")), ("known", "✓")), (196, 56, 86, 100, 30),
+                                              ("src", tr("Quelle")), ("known", tr("Status"))), (170, 58, 80, 90, 70),
                                        stretch=("name",))
         for col in ("name", "lvl", "cost"):
             self.pf_tv.heading(col, command=lambda c=col: self._pf_sort_by(c))
@@ -169,6 +239,7 @@ class ProfessionsPage:
         self.pf_discord_btn = ttk.Button(btns, text=DISCORD_BTN, command=self.share_profession_discord)
         self.pf_discord_btn.pack(side="left", padx=(6, 0))
         self._pf_fill_profs()
+        self._pf_fill_chars()
         self._set_text(self.pf_text, parts=[(tr("Wähle links ein Rezept – rechts stehen Materialien, Fertigkeit und "
                                                 "woher du es bekommst, alles mit Links zu Wowhead."), "dim")])
         self._pf_buttons()
@@ -185,6 +256,241 @@ class ProfessionsPage:
             self._pf_price_sig = None
             self._pf_prices: dict = {}                 # Realm -> {ID: {"ah", "day", "by"}}
             self._pf_sort = ("lvl", False)
+            self._pf_cat: tuple = ()                    # gewählte Kategorie im Baum
+            self._pf_open: set[str] = set()             # aufgeklappte Knoten
+            self._pf_challenge = 0.0                   # Wowhead hat eine Schutzprüfung geschickt (Zeitpunkt)
+            self._pf_tree_busy = False
+            self._pf_dl_job = None
+            self._pf_importing = False
+
+    # ----- Seiten aus dem Browser einlesen (Wowhead lässt Programme nicht durch) ------------------------ #
+    def _pf_import_box(self, page):
+        box = self._card_box(page, pady=(8, 0), title=tr("Rezepte aus dem Browser holen"))
+        self.pf_import_card = box.master if box.master is not page else box
+        ttk.Label(box, style="Panel.TLabel", wraplength=1100, justify="left", text=tr(
+            "Wowhead lässt Leeroyzan die Rezepte nicht mehr direkt abrufen – eine Schutzprüfung lässt nur Browser "
+            "durch. So kommen sie trotzdem herein: 1. „Im Browser öffnen“. 2. Dort Strg+S drücken und die Seite "
+            "(„Webseite, nur HTML“ reicht) in den Download-Ordner speichern. 3. Leeroyzan liest sie von selbst ein. "
+            "Das ist je Beruf einmal nötig – danach bleibt die Liste hier, auch offline.")).pack(anchor="w")
+        btns = ttk.Frame(box, style="Panel.TFrame")
+        btns.pack(fill="x", pady=(8, 0))
+        ttk.Button(btns, text=tr("Im Browser öffnen ↗"), style="Primary.TButton",
+                   command=lambda: self.open_link(skill_url(self._pf_edition(), cur_lang(), self._pf_skill()))).pack(
+            side="left")
+        ttk.Button(btns, text=tr("Gespeicherte Seite wählen …"), command=self.profession_import_dialog).pack(
+            side="left", padx=(8, 0))
+        self.pf_dl_var = tk.StringVar(value="")
+        ttk.Label(btns, textvariable=self.pf_dl_var, style="Panel.TLabel", foreground=THEME["text_faint2"]).pack(
+            side="left", padx=(12, 0))
+        self.pf_import_card.pack_forget()
+
+    def _pf_show_import(self, show: bool):
+        card = getattr(self, "pf_import_card", None)
+        if card is None:
+            return
+        try:
+            if show and card.winfo_manager() != "pack":
+                card.pack(fill="x", pady=(8, 0), before=self.pf_body)
+            elif not show and card.winfo_manager() == "pack":
+                card.pack_forget()
+            self.pf_dl_var.set(tr("Ich schaue in: {0}", self._pf_watch_dirs()[0]))
+        except tk.TclError:
+            pass
+
+    def _pf_watch_dirs(self) -> list[Path]:
+        dirs = [downloads_dir()]
+        extra = self.cfg.get("prof_import_dir")
+        if extra and Path(extra) not in dirs:
+            dirs.append(Path(extra))
+        return dirs
+
+    def profession_import_dialog(self):
+        paths = filedialog.askopenfilenames(
+            title=tr("Gespeicherte Wowhead-Seiten wählen"), initialdir=str(self._pf_watch_dirs()[-1]),
+            filetypes=[(tr("Webseiten"), "*.html *.htm"), (tr("Alle Dateien"), "*.*")])
+        if paths:
+            self.cfg["prof_import_dir"] = str(Path(paths[0]).parent)
+            save_config(self.cfg)
+            self._pf_import_files([Path(x) for x in paths], manual=True)
+
+    def _pf_import_files(self, paths: list[Path], manual: bool = False):
+        """Gespeicherte Seiten im Hintergrund lesen und wie einen Abruf von Wowhead aufheben."""
+        if self._pf_importing:
+            return
+        self._pf_importing = True
+
+        def work():
+            done, bad = [], []
+            for f in paths:
+                try:
+                    rec = import_saved_page(f)
+                    save_cached(rec)
+                    done.append(rec)
+                except (OSError, ValueError) as e:
+                    bad.append(f"{f.name}: {e}")
+            return done, bad
+
+        def finished(res, err):
+            self._pf_importing = False
+            done, bad = res if res else ([], [str(err)])
+            for rec in done:
+                key = (rec["edition"], rec["lang"], rec["skill"])
+                self._pf_recs[key] = rec
+                self._pf_errors.pop(key, None)
+            if done:
+                names = ", ".join(f"{prof_name(r['skill'], r['lang'])} ({len(r['recipes'])})" for r in done)
+                self.notify(tr("Von Wowhead eingelesen: {0}", names), "ok", timeout=12000)
+                log.info("Berufe eingelesen: %s", names)
+                cur = [r for r in done if (r["edition"], r["lang"], r["skill"]) == self._pf_key()]
+                if not cur and done and self._pf_alive():   # anderer Beruf: dorthin wechseln
+                    r = done[-1]
+                    if r["edition"] in EDITIONS and r["edition"] != self._pf_edition():
+                        self.cfg["prof_edition"] = r["edition"]
+                        self.pf_ed_cb.current(EDITIONS.index(r["edition"]))
+                        self._pf_fill_profs()
+                    if r["skill"] in getattr(self, "_pf_prof_ids", []):
+                        self.pf_prof_cb.current(self._pf_prof_ids.index(r["skill"]))
+                        self.cfg["prof_skill"] = r["skill"]
+                    save_config(self.cfg)
+                    self._pf_cat = ()
+                    self._pf_fill_chars()
+                if self._pf_alive():
+                    self._pf_fill()
+            if bad and manual:
+                self.warn(tr("Nicht eingelesen:") + "\n" + "\n".join(bad))
+            elif bad:
+                log.info("Seiten nicht eingelesen: %s", "; ".join(bad))
+        self.run_quiet(work, finished)
+
+    def _pf_watch_downloads(self):
+        """Solange die Seite offen ist: neue gespeicherte Wowhead-Seiten im Download-Ordner von selbst einlesen."""
+        self._pf_dl_job = None
+        if self.current_page != "professions" or not self._pf_alive():
+            return
+        since = float(self.cfg.get("prof_dl_since") or 0)
+        found = []
+        for d in self._pf_watch_dirs():
+            found += find_saved_pages(d, since)
+        if found:
+            newest = max(f.stat().st_mtime for f in found)
+            self.cfg["prof_dl_since"] = newest
+            save_config(self.cfg)
+            self._pf_import_files(found)
+        self._pf_dl_job = self.after(4000, self._pf_watch_downloads)
+
+    # ----- Charakter, Anzeige, Kategorien -------------------------------------------------------------- #
+    def _pf_chars(self) -> list[dict]:
+        return chars_with((getattr(self, "link_state", {}) or {}).get("chars", {}), self._pf_skill())
+
+    def _pf_fill_chars(self):
+        chars = self._pf_chars()
+        self._pf_char_list = chars
+        labels = [tr("— kein Charakter —")] + [f"{c['name']} ({c['rank']}" + (f"/{c['max']}" if c.get("max") else "") + ")"
+                                                for c in chars]
+        self.pf_char_cb.configure(values=labels)
+        want = self.cfg.get("prof_char")
+        idx = next((i + 1 for i, c in enumerate(chars) if c["key"] == want), 0)
+        if not idx and chars and want is None:
+            idx = 1                                  # anfangs: der Charakter mit der höchsten Fertigkeit
+        self.pf_char_cb.current(idx)
+        if idx:
+            self.pf_skill_var.set(str(chars[idx - 1]["rank"] or ""))
+
+    def _pf_char(self) -> dict | None:
+        i = self.pf_char_cb.current() if getattr(self, "pf_char_cb", None) is not None else 0
+        chars = getattr(self, "_pf_char_list", [])
+        if 0 < i <= len(chars):
+            ch = dict(chars[i - 1])
+            sk = self._pf_my_skill()
+            if sk is not None:
+                ch["rank"] = sk                      # eingetippte Fertigkeit gilt („was wäre, wenn“)
+            return ch
+        return None
+
+    def _pf_char_changed(self):
+        i = self.pf_char_cb.current()
+        chars = getattr(self, "_pf_char_list", [])
+        self.cfg["prof_char"] = chars[i - 1]["key"] if 0 < i <= len(chars) else ""
+        if 0 < i <= len(chars):
+            self.pf_skill_var.set(str(chars[i - 1]["rank"] or ""))
+            self.cfg["prof_my_skill"] = chars[i - 1]["rank"] or ""
+        save_config(self.cfg)
+        self._pf_fill()
+        r = self._pf_selected_recipe()
+        if r is not None:
+            self._pf_show(r)
+
+    def _pf_show_filter(self) -> str:
+        keys = [k for k, _ in show_labels()]
+        i = self.pf_show_cb.current() if getattr(self, "pf_show_cb", None) is not None else 0
+        return keys[i] if 0 <= i < len(keys) else "all"
+
+    def _pf_show_changed(self):
+        self.cfg["prof_show"] = self._pf_show_filter()
+        save_config(self.cfg)
+        self._pf_fill()
+
+    def _pf_status(self, r: dict, known_all: dict) -> str:
+        """known / learnable / later für den gewählten Charakter – ohne Charakter aus der eingetippten Fertigkeit
+        (bekannt = irgendein Charakter kennt es)."""
+        ch = self._pf_char()
+        if ch:
+            return char_status(r, ch)
+        if is_known(r, known_all):
+            return "known"
+        sk = self._pf_my_skill()
+        if sk is None:
+            return ""
+        return "learnable" if sk >= (r.get("learnedat") or 0) else "later"
+
+    def _pf_status_text(self, status: str, r: dict) -> str:
+        return {"known": "✓", "learnable": tr("lernbar"),
+                "later": tr("ab {0}", r.get("learnedat")) if r.get("learnedat") else tr("später")}.get(status, "")
+
+    def _pf_cat_selected(self):
+        if self._pf_tree_busy:
+            return
+        sel = self.pf_cat_tv.selection()
+        path = tuple(sel[0].split("|")) if sel and sel[0] != "*" else ()
+        if path != self._pf_cat:
+            self._pf_cat = path
+            self._pf_fill()
+
+    def _pf_cat_toggled(self, opened: bool):
+        node = self.pf_cat_tv.focus()
+        if node:
+            (self._pf_open.add if opened else self._pf_open.discard)(node)
+
+    def _pf_fill_tree(self, counts: dict[tuple, int], total: int):
+        """Baum aus den Kategorien der gerade passenden Rezepte, mit Anzahl; Auswahl und Aufgeklapptes bleiben."""
+        tv = self.pf_cat_tv
+        self._pf_tree_busy = True
+        try:
+            tv.delete(*tv.get_children())
+            tv.insert("", "end", iid="*", text=f"{tr('Alle Rezepte')} ({total})")
+            top = sorted({p[:1] for p in counts}, key=lambda p: (CAT_ORDER.index(p[0]) if p[0] in CAT_ORDER else 99, p))
+
+            def add(parent: str, path: tuple):
+                iid = "|".join(path)
+                tv.insert(parent, "end", iid=iid, text=f"{cat_label(path[-1])} ({counts[path]})",
+                          open=iid in self._pf_open or (len(path) == 1 and len(top) <= 2))
+                kids = sorted({p[:len(path) + 1] for p in counts if len(p) > len(path) and p[:len(path)] == path},
+                              key=lambda p: cat_label(p[-1]).casefold())
+                for k in kids:
+                    add(iid, k)
+            for t in top:
+                add("", t)
+            want = "|".join(self._pf_cat) if self._pf_cat else "*"
+            if not tv.exists(want):
+                self._pf_cat, want = (), "*"
+            tv.selection_set(want)
+            node = tv.parent(want)
+            while node:
+                tv.item(node, open=True)
+                node = tv.parent(node)
+            tv.see(want)
+        finally:
+            self._pf_tree_busy = False
 
     def _pf_tags(self):
         t, txt = THEME, self.pf_text
@@ -247,6 +553,8 @@ class ProfessionsPage:
         self.cfg["prof_skill"] = self._pf_skill()
         save_config(self.cfg)
         self.pf_q_var.set("")
+        self._pf_cat = ()
+        self._pf_fill_chars()
         self.profession_open()
 
     def _pf_edition_changed(self):
@@ -255,6 +563,8 @@ class ProfessionsPage:
             self.cfg["prof_edition"] = EDITIONS[i]
             save_config(self.cfg)
         self._pf_fill_profs()
+        self._pf_cat = ()
+        self._pf_fill_chars()
         self.profession_open()
 
     def _pf_filter_changed(self):
@@ -276,7 +586,6 @@ class ProfessionsPage:
     def _pf_skill_changed(self):
         sk = self._pf_my_skill()
         self.cfg["prof_my_skill"] = sk or ""
-        self.cfg["prof_only_makeable"] = bool(self.pf_only_var.get())
         save_config(self.cfg)
         self._pf_search_later()
 
@@ -284,14 +593,18 @@ class ProfessionsPage:
     def profession_open(self):
         """Seite gezeigt: sofort den letzten Stand (auch offline), älter als eine Woche → frisch von Wowhead."""
         self._pf_init_state()
+        if self._pf_alive():
+            self._pf_fill_chars()                 # Leeroylink-Daten kommen evtl. erst nach dem Aufbau
         key = self._pf_key()
         rec = self._pf_recs.get(key) or load_cached(*key)
         if rec:
             self._pf_recs[key] = rec
         self._pf_fill()
-        if not rec or not is_fresh(rec):
+        if (not rec or not is_fresh(rec)) and not self._pf_challenged():
             self.profession_refresh()
         self._pf_load_prices()
+        if self._pf_dl_job is None and self.cfg.get("prof_autoload", True):
+            self._pf_dl_job = self.after(300, self._pf_watch_downloads)
         self.after(50, lambda: self._pf_alive() and self.pf_entry.focus_set())
 
     # ----- AH-Preise ----------------------------------------------------------------------------- #
@@ -373,7 +686,11 @@ class ProfessionsPage:
         self._pf_fill()
 
     def _pf_blocked(self) -> bool:
-        return time.time() < self._pf_block_until
+        return time.time() < self._pf_block_until or self._pf_challenged()
+
+    def _pf_challenged(self) -> bool:
+        """Wowhead hat in den letzten sechs Stunden eine Schutzprüfung geschickt: nicht dauernd neu versuchen."""
+        return time.time() - self._pf_challenge < 6 * 3600
 
     def profession_refresh(self, manual: bool = False):
         key = self._pf_key()
@@ -381,6 +698,7 @@ class ProfessionsPage:
             return
         if self._pf_blocked() and not manual:
             self._pf_info()
+            self._pf_show_import(not self._pf_recs.get(key))
             return
         if not self.cfg.get("prof_autoload", True) and not manual:
             self._pf_info()
@@ -398,9 +716,11 @@ class ProfessionsPage:
             if err:
                 if isinstance(err, WowheadBlocked):
                     self._pf_block_until = time.time() + BLOCK_PAUSE
+                if isinstance(err, WowheadChallenge):
+                    self._pf_challenge = time.time()
                 self._pf_errors[key] = err
                 log.warning("Berufe %s nicht geladen: %s", key, err)
-                if manual:
+                if manual and not isinstance(err, WowheadChallenge):
                     self.notify(self._pf_error_text(err), "warn", key="prof-load")
             else:
                 self._pf_errors.pop(key, None)
@@ -413,6 +733,8 @@ class ProfessionsPage:
         self.run_quiet(work, done)
 
     def _pf_error_text(self, err) -> str:
+        if isinstance(err, WowheadChallenge):
+            return str(err)
         if isinstance(err, WowheadBlocked):
             return tr("Wowhead möchte gerade bestätigt haben, dass ein Mensch fragt (zu viele Abrufe). In ein paar "
                       "Minuten geht es wieder – bis dahin zeigt Leeroyzan, was es schon hat.")
@@ -448,12 +770,29 @@ class ProfessionsPage:
         self._pf_rows = {}
         rec = self._pf_rec()
         self._pf_info()
+        key = self._pf_key()
+        self._pf_show_import(not rec and key not in self._pf_loading and (self._pf_challenged() or key in self._pf_errors))
         if not rec:
+            self._pf_fill_tree({}, 0)
             self._pf_show(None)
             return
         sk = self._pf_my_skill()
-        rows = filter_recipes(rec, self.pf_q_var.get(), self._pf_filter(), sk, bool(self.pf_only_var.get()))
         known = self._pf_known()
+        show = self._pf_show_filter()
+        rows = []
+        status: dict[int, str] = {}
+        for r in filter_recipes(rec, self.pf_q_var.get(), self._pf_filter(), sk, False):
+            st = status[r["id"]] = self._pf_status(r, known)
+            if matches_show(st, show):
+                rows.append(r)
+        cats = {r["id"]: category_path(r, rec) for r in rows}
+        counts: dict[tuple, int] = {}
+        for path in cats.values():
+            for n in range(1, len(path) + 1):
+                counts[path[:n]] = counts.get(path[:n], 0) + 1
+        self._pf_fill_tree(counts, len(rows))
+        if self._pf_cat:
+            rows = [r for r in rows if in_category(cats[r["id"]], self._pf_cat)]
         prices = self._pf_price_map()
         costs = {r["id"]: recipe_cost(r, rec, prices) for r in rows}
         col, desc = self._pf_sort
@@ -474,10 +813,10 @@ class ProfessionsPage:
             src = ", ".join(source_text(c) for c in codes[:3]) or "–"
             q = item_quality(rec, r["creates"][0]) if r.get("creates") else r.get("quality")
             tag = f"d_{difficulty(r, sk)}" if sk is not None else (f"q{q}" if isinstance(q, int) and 0 <= q < len(QUALITY_COLORS) else "")
-            who = is_known(r, known)
             c = costs[r["id"]]
             cost = (money_short(c["total"]) + (" +?" if c["missing"] else "")) if c["total"] else ("?" if c["parts"] else "")
-            tv.insert("", "end", iid=iid, values=(r["name"], r["learnedat"] or "", cost, src, "✓" if who else ""),
+            tv.insert("", "end", iid=iid, values=(r["name"], r["learnedat"] or "", cost, src,
+                                                  self._pf_status_text(status[r["id"]], r)),
                       tags=(tag,) if tag else ())
             self._pf_rows[iid] = r
         self._pf_info(len(rows))
@@ -497,8 +836,15 @@ class ProfessionsPage:
             n = len(rec.get("recipes") or [])
             parts.append(tr("{0} Rezepte", n) if shown is None or shown == n else tr("{0} von {1} Rezepten", shown, n))
             parts.append(tr("Stand {0}", time.strftime(tr("%d.%m.%Y  %H:%M"), time.localtime(float(rec.get("fetched") or 0)))))
+            if rec.get("v", 0) < 3:
+                parts.append(tr("ohne Kategorien – eine neu eingelesene Seite bringt sie mit"))
+            ch = self._pf_char()
+            if ch and not ch.get("book"):
+                parts.append(tr("{0}: Berufsfenster im Spiel einmal öffnen, dann weiß Leeroyzan, was er kennt", ch["name"]))
         if key in self._pf_loading:
             parts.append(tr("wird von Wowhead geladen …"))
+        elif not rec and self._pf_challenged():
+            parts.append(tr("Noch keine Rezepte – Seite im Browser öffnen und speichern (siehe unten)."))
         elif self._pf_errors.get(key):
             parts.append(tr("Wowhead gerade nicht erreichbar") if rec else self._pf_error_text(self._pf_errors[key]))
         elif not rec and not self.cfg.get("prof_autoload", True):
@@ -567,6 +913,8 @@ class ProfessionsPage:
             if err:
                 if isinstance(err, WowheadBlocked):
                     self._pf_block_until = time.time() + BLOCK_PAUSE
+                if isinstance(err, WowheadChallenge):
+                    self._pf_challenge = time.time()
                 self._pf_errors[dkey] = err
                 log.info("Quellen für Rezept %s nicht geladen: %s", dkey, err)
             else:
@@ -580,7 +928,8 @@ class ProfessionsPage:
     def _pf_url(self, kind: str, wid) -> str:
         return entity_url(self._pf_edition(), cur_lang(), kind, wid)
 
-    def _pf_link(self, text: str, url: str, extra: tuple = ()):
+    def _pf_link(self, text: str, url, extra: tuple = ()):
+        """url: Adresse (öffnet den Browser) oder Funktion (z. B. ein anderes Rezept in der Liste zeigen)."""
         self.pf_links.append(url)
         self.pf_text.insert("end", text, ("pflink", f"pflink:{len(self.pf_links) - 1}", *extra))
 
@@ -590,7 +939,8 @@ class ProfessionsPage:
             if t.startswith("pflink:"):
                 i = int(t.split(":", 1)[1])
                 if i < len(self.pf_links):
-                    self.open_link(self.pf_links[i])
+                    target = self.pf_links[i]
+                    target() if callable(target) else self.open_link(target)
                 return
 
     def _pf_icon(self, name: str, size: int, wanted: list):
@@ -671,6 +1021,20 @@ class ProfessionsPage:
                 txt.insert("end", "\n", "pfrow")
             else:
                 txt.insert("end", tr("Bei deiner Fertigkeit {0}: noch nicht lernbar", sk) + "\n", "pfrow")
+        ch = self._pf_char()
+        if ch:
+            st = char_status(r, ch)
+            txt.insert("end", f"{ch['name']} ({ch['rank']}): ", "pfrow")
+            if st == "known":
+                txt.insert("end", tr("kennt das Rezept ✓"), ("pfrow", "pfgain"))
+            elif st == "learnable":
+                txt.insert("end", tr("kann es jetzt lernen"), ("pfrow", "pfmoney"))
+            else:
+                txt.insert("end", tr("noch {0} Punkte bis {1}", (r.get("learnedat") or 0) - (ch["rank"] or 0),
+                                     r.get("learnedat") or "?"), ("pfrow", "dim"))
+            if not ch.get("book") and st != "known":
+                txt.insert("end", "  " + tr("(Berufsfenster im Spiel noch nie geöffnet)"), ("pfrow", "dim"))
+            txt.insert("end", "\n", "pfrow")
         who = is_known(r, self._pf_known())
         if who:
             txt.insert("end", tr("Bekannt bei: {0}", ", ".join(who)) + "\n", "pfrow")
@@ -701,6 +1065,18 @@ class ProfessionsPage:
                 if owned.get(int(wid)):
                     txt.insert("end", "  · " + tr("du hast {0}", owned[int(wid)]), ("pfrow", "dim"))
                 txt.insert("end", "\n", "pfrow")
+                origin = reagent_origin(wid, rec)
+                if origin["made_by"]:
+                    mk = origin["made_by"][0]
+                    txt.insert("end", "↳ " + tr("selbst herstellbar: "), ("pfrow2", "dim"))
+                    self._pf_link(mk["name"], lambda m=mk: self._pf_goto(m), ("pfrow2",))
+                    if mk.get("learnedat"):
+                        txt.insert("end", "  " + tr("(ab {0})", mk["learnedat"]), ("pfrow2", "dim"))
+                    txt.insert("end", "\n", "pfrow2")
+                elif not origin["vendor"] and src != "ah":
+                    txt.insert("end", "↳ " + tr("sammeln, farmen oder im AH kaufen – Fundorte auf Wowhead"),
+                               ("pfrow2", "dim"))
+                    txt.insert("end", "\n", "pfrow2")
             if cost["total"]:
                 txt.insert("end", tr("Materialkosten: "), ("pfrow", "pfsum"))
                 txt.insert("end", fmt_money(cost["total"]), ("pfrow", "pfsum", "pfmoney"))
@@ -815,6 +1191,21 @@ class ProfessionsPage:
                                tr("Alle Quellen ließen sich gerade nicht laden.")) + "\n", ("pfrow", "pfnote"))
         txt.insert("end", "\n")
         self._pf_link(tr("Alles zum Rezept auf Wowhead ↗"), self._pf_url("spell", r["id"]), ("pfrow", "dim"))
+
+    def _pf_goto(self, r: dict):
+        """Ein anderes Rezept zeigen (z. B. das, das ein Material herstellt) – Filter, die es verstecken, gehen auf."""
+        iid = str(r["id"])
+        if not self.pf_tv.exists(iid):
+            self._pf_cat = ()
+            self.pf_q_var.set("")
+            if self.pf_show_cb.current() != 0:
+                self.pf_show_cb.current(0)
+            if self.pf_src_cb.current() != 0:
+                self.pf_src_cb.current(0)
+            self._pf_fill()
+        if self.pf_tv.exists(iid):
+            self.pf_tv.selection_set(iid)
+            self.pf_tv.see(iid)
 
     def _pf_buttons(self):
         r = self._pf_selected_recipe() if self._pf_alive() else None

@@ -250,9 +250,18 @@ local mapButton
 local function buildButton()
 	local wm = _G.WorldMapFrame
 	if mapButton or type(wm) ~= "table" or not LZ.Skin then return end
-	mapButton = LZ.Skin.Button(wm, T("Wachposten", "Guards"), 110, function(self) LZ:Safe(mod.OpenMenu, mod, self) end)
+	mapButton = LZ.Skin.IconButton(wm, { size = 26, icon = "Guard", title = T("Wachposten", "Guards"),
+		text = T("Wo finde ich … – Lehrer, Händler, Briefkasten, Gasthaus, Flugmeister und mehr in diesem Gebiet.",
+			"Where do I find … – trainers, vendors, mailbox, inn, flight master and more in this zone."),
+		onClick = function(self) LZ:Safe(mod.OpenMenu, mod, self) end })
+	-- in the title bar, left of the game's own buttons (maximise/minimise, close)
 	local host = (type(wm.BorderFrame) == "table" and wm.BorderFrame) or wm
-	mapButton:SetPoint("TOPRIGHT", host, "TOPRIGHT", -60, -2)
+	local mm = rawget(host, "MaximizeMinimizeFrame") or rawget(wm, "MaximizeMinimizeFrame")
+	if type(mm) == "table" and mm.GetLeft then
+		mapButton:SetPoint("RIGHT", mm, "LEFT", -2, 0)
+	else
+		mapButton:SetPoint("TOPRIGHT", host, "TOPRIGHT", -58, 1)
+	end
 	if wm.GetFrameLevel then mapButton:SetFrameLevel((tonumber(wm:GetFrameLevel()) or 1) + 20) end
 end
 

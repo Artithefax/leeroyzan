@@ -3,6 +3,25 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.12.1
+
+### Professions wiki: categories, your character, and pages from the browser
+- **Wowhead only lets browsers through now** (a protection check answers programs with an empty page – that was the message *no recipe list on the Wowhead page*). Leeroyzan does not work around it: a box explains the way – *Open in browser ↗*, **Ctrl+S**, save to the Downloads folder – and Leeroyzan reads the saved page by itself within seconds (*Read page …* picks one by hand). Once per profession is enough, the list stays offline.
+- **Category tree** on the left, built for each profession from what its recipes make: *Weapons → Two-hand → Sword/Mace/Axe*, *Armor → Chest → Plate*, *Consumables → Potions/Elixirs*, *Trade goods → Parts*, *Enchantments → Boots/Bracers …*, each with its count.
+- **Character:** pick one of your characters – their skill fills in, the *Status* column shows ✓ known, *learnable* now or *from 250*; *Show* filters everything / I can craft / learnable now / still to come / not learned yet.
+- **Where materials come from:** *craft it yourself* with a link to that recipe, or *gather, farm or buy at the AH*.
+- Other Wowhead lookups (search, guides, builds) get a clear message instead of an empty result while Wowhead blocks programs.
+
+### Leeroylink 0.13.1: Guards and Quest chain buttons in the game's style
+- **Guards** on the world map is now a round button with a city guard's helmet in the title bar, next to the map's own buttons, instead of a red text button. The tooltip says what it does.
+- **Quest chain** at the quest log and the quest giver is now a small side tab with a question mark and arrows to the left and right.
+- Both carry the little Leeroyzan shield, light up under the mouse and sink in when clicked. Leeroyzan updates Leeroylink by itself the next time WoW is closed.
+
+### Sync between PCs: a PC full of data is no longer overwritten by a nearly empty one
+- When a PC joins the sync, the question now shows **how much data each side has** (files, size, last change) and recommends the right answer: *Upload this PC* if this PC has much more, *Take over the store* for a new or empty PC, *Merge* if both have about the same.
+- Choosing *Take over the store* although this PC has much more data asks once more before anything is replaced.
+- If this already happened to you: your previous files are kept under *Settings → Sync between PCs → Previous versions* (`Leeroyzan-Data\sync\vorher\<time>`). Close WoW, copy the `Account` folder from `wtf\<game version>` there back into the game's `WTF` folder, then press *Sync now*.
+
 ## 2.12.0
 
 ### New: Sync between PCs – your addon data and Leeroyzan data on every PC

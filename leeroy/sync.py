@@ -631,6 +631,26 @@ def store_others(manifests: dict[str, dict], me: str) -> list[dict]:
     return sorted(out, key=lambda x: -x["updated"])
 
 
+def data_summary(files: dict[str, dict]) -> dict:
+    """Wie viel eine Seite hat: Dateien (ohne Einstellungen), Bytes und die neueste Änderung – für die Frage beim
+    ersten Einstieg, damit ein PC mit viel Daten nicht vom fast leeren anderen überschrieben wird."""
+    rows = [e for p, e in files.items() if not p.startswith("lz/config/")]
+    wtf = [e for p, e in files.items() if p.startswith("wtf/")]
+    return {"files": len(rows), "bytes": sum(int(e.get("s") or 0) for e in rows),
+            "wtf_bytes": sum(int(e.get("s") or 0) for e in wtf),
+            "newest": max((_num(e.get("t")) for e in rows), default=0.0)}
+
+
+def richer_side(mine: dict, theirs: dict) -> str:
+    """'mine', 'theirs' oder '' (ähnlich viel): welche Seite deutlich mehr Spieldaten hat."""
+    a, b = int(mine.get("bytes") or 0), int(theirs.get("bytes") or 0)
+    if a and not b or a > 2 * b and a - b > 16 * 1024:
+        return "mine"
+    if b and not a or b > 2 * a and b - a > 16 * 1024:
+        return "theirs"
+    return ""
+
+
 def sync_once(store, *, device: str, name: str, root: str, flavors: list[str], cats: set[str], config: dict,
               flavor: str = "", inventory: dict | None = None, installed: set[str] | None = None,
               wtf_ok: bool = True, wow_running=lambda: False, mode: str | None = None, app_version: str = "",
@@ -651,7 +671,13 @@ def sync_once(store, *, device: str, name: str, root: str, flavors: list[str], c
     res["others"] = store_others(manifests, device)
     first = not st["base"] and not st["own"]
     if first and res["others"] and mode not in ("remote", "local", "newest"):
-        res["need_mode"] = True
+        res["need_mode"] = True                 # erst fragen – dafür zeigen, wie viel jede Seite hat
+        cats_ = {c for c in cats if c in CATEGORIES}
+        scope_ = {c for c in cats_ if c not in WTF_CATEGORIES or (wtf_ok and root)}
+        mine = collect_local(st, root, flavors, scope_, config)
+        theirs = {p: r for p, r in remote_view(manifests).items()
+                  if r["h"] and path_category(p) in scope_ and local_target(p, root) is not None}
+        res["mine"], res["theirs"] = data_summary(mine), data_summary(theirs)
         return res
     if not first:
         mode = "newest"

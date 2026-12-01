@@ -49,12 +49,29 @@ def _wowhead_json(url: str):
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
+class WowheadChallenge(OSError):
+    """Wowhead lässt nur Browser durch: Statt der Seite kommt eine Schutzprüfung (AWS WAF, HTTP 202 ohne Inhalt).
+    Seit 12/2026 für Seiten der Datenbank – Leeroyzan umgeht das nicht; Seiten lassen sich im Browser speichern."""
+
+    def __str__(self) -> str:
+        return tr("Wowhead lässt Programme gerade nicht direkt Seiten abrufen (Schutzprüfung) – im Browser geht es.")
+
+
+def is_challenge(status: int, headers, body: bytes) -> bool:
+    action = (headers.get("x-amzn-waf-action") or "") if headers is not None else ""
+    return bool(action) or (status == 202 and not body.strip())
+
+
 def wowhead_text(url: str, timeout: int = 20) -> str:
-    """Eine Seite oder Datendatei von Wowhead als Text (Guides, Talentdaten)."""
+    """Eine Seite oder Datendatei von Wowhead als Text (Guides, Talentdaten). WowheadChallenge, wenn Wowhead statt
+    der Seite eine Schutzprüfung schickt."""
     req = urllib.request.Request(url, headers={"User-Agent": WOWHEAD_UA, "Accept": "text/html, application/javascript, */*",
                                                "Accept-Language": "de,en;q=0.8"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode("utf-8", "replace")
+        body = r.read()
+        if is_challenge(getattr(r, "status", 200), r.headers, body):
+            raise WowheadChallenge(url)
+        return body.decode("utf-8", "replace")
 
 
 def wowhead_bytes(url: str, timeout: int = 20) -> bytes:
@@ -284,6 +301,9 @@ def _js_end(text: str, i: int) -> int:
     return -1
 
 
+_JS_KEY = re.compile(r"([{,]\s*)([A-Za-z_$][\w$]*)(\s*:)")
+
+
 def _js_to_json(text: str) -> str:
     """JavaScript-Objekte in JSON: Schlüssel ohne Anführungszeichen (modes:{…}) bekommen welche."""
     out, i, in_str = [], 0, False
@@ -300,10 +320,10 @@ def _js_to_json(text: str) -> str:
             in_str = True
             out.append(c)
         else:
-            m = re.match(r"([{,]\s*)([A-Za-z_$][\w$]*)(\s*:)", text[i:])
+            m = _JS_KEY.match(text, i) if c in "{," else None
             if m:
                 out.append(f'{m.group(1)}"{m.group(2)}"{m.group(3)}')
-                i += m.end()
+                i = m.end()
                 continue
             out.append(c)
         i += 1

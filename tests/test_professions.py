@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import profession_fixture as F  # noqa: E402
 from leeroy import professions as P  # noqa: E402
+from leeroy.wowhead import WowheadChallenge  # noqa: E402
 
 PAGES = {"skill=197": F.SKILL_197, "spell=18402": F.SPELL_18402, "spell=2389": F.SPELL_2389, "item=2598": F.ITEM_2598}
 
@@ -197,10 +198,15 @@ class PageTests(unittest.TestCase):
                                               "prof_skill": 197}), encoding="utf-8")
         for p in (lz.config_dir() / "professions").rglob("*.json"):
             p.unlink()
-        calls, blocked = [], []
+        calls, blocked, challenge = [], [], []
+        downloads = Path(tempfile.mkdtemp(prefix="dl-"))
+        old_dl = UI.downloads_dir
+        UI.downloads_dir = lambda: downloads
 
         def fetch_prof(ed, lang, skill):
             calls.append(("skill", ed, lang, skill))
+            if challenge:
+                raise WowheadChallenge("https://www.wowhead.com")
             if blocked:
                 raise P.WowheadBlocked("Wowhead 405")
             return P.fetch_profession(ed, lang, skill, fetch=fake_fetch)
@@ -250,8 +256,25 @@ class PageTests(unittest.TestCase):
             self.assertEqual(app.pf_tv.item("2389", "values")[0], "Rote Leinenrobe")
             self.assertEqual(app.pf_tv.item("2389", "values")[2], "4s 5k", "material cost: AH and vendor")
             self.assertEqual(app.pf_tv.item("2389", "values")[3], "Drop, Geangelt, Taschendiebstahl")
+            self.assertEqual(app.pf_char_cb.get(), "Rosa (215/225)", "the character with this profession")
+            self.assertEqual(app.pf_skill_var.get(), "215")
             self.assertEqual(app.pf_tv.item("2389", "values")[4], "✓", "Rosa knows it")
-            self.assertEqual(app.pf_tv.item("18402", "values")[4], "")
+            self.assertEqual(app.pf_tv.item("18402", "values")[4], "lernbar", "learned at 210, Rosa has 215")
+            self.assertEqual(app.pf_tv.item("22759", "values")[4], "ab 300")
+            # Kategorien: Rüstung → Brust → Stoff
+            tv = app.pf_cat_tv
+            self.assertEqual(tv.item("*", "text"), "Alle Rezepte (7)")
+            self.assertEqual(tv.item("armor", "text"), "Rüstung (6)")
+            self.assertEqual(tv.item("armor|chest", "text"), "Brust (2)")
+            self.assertEqual(tv.item("armor|chest|cloth", "text"), "Stoff (2)")
+            self.assertEqual(tv.item("other", "text"), "Sonstiges (1)")
+            tv.selection_set("armor|chest")
+            pump(0.2)
+            self.assertEqual(set(app.pf_tv.get_children()), {"2389", "18560"})
+            self.assertEqual(tv.item("armor|chest", "text"), "Brust (2)", "the tree stays as it was")
+            tv.selection_set("*")
+            pump(0.2)
+            self.assertEqual(len(app.pf_tv.get_children()), 7)
             self.assertEqual(app.pf_tv.item("1292977", "values")[2], "64g 60s +?", "a price is missing")
             self.assertEqual(app.pf_tv.item("12086", "values")[2], "?")
             self.assertIn("7 Rezepte", app.pf_info_var.get())
@@ -271,7 +294,8 @@ class PageTests(unittest.TestCase):
             for part in ("Rote Leinenrobe", "Stellt her:", "Lernbar ab 25", " 25 ", " 85 ", "3 × Leinenstoffballen",
                          "Muster: Rote Leinenrobe", "Bekannt bei: Rosa", "2s 85k  (AH · 95k je Stück)",
                          "2 × Grober Faden   20k  (Händler · 10k je Stück)", "Materialkosten: 4s 5k",
-                         "Im AH wert: 15s", "Händler zahlt: 99k", "Gewinn beim Verkauf im AH: +10s 20k", "du hast 4"):
+                         "Im AH wert: 15s", "Händler zahlt: 99k", "Gewinn beim Verkauf im AH: +10s 20k", "du hast 4",
+                         "Rosa (215): kennt das Rezept ✓"):
                 self.assertIn(part, t)
             # anderer Realm: andere Preise, gemerkt
             app.pf_realm_cb.set("Alter Realm")
@@ -321,18 +345,37 @@ class PageTests(unittest.TestCase):
             self.assertEqual(set(app.pf_tv.get_children()), {"18560", "1292977"})
             app.pf_src_cb.current(0)
             app._pf_filter_changed()
-            app.pf_skill_var.set("215")
-            app.pf_only_var.set(True)
+            app.pf_show_cb.current(2)                 # jetzt lernbar
+            app._pf_show_changed()
+            self.assertEqual(set(app.pf_tv.get_children()), {"12086", "18402", "1229504"})
+            self.assertEqual(list(app.pf_tv.item("18402")["tags"]), ["d_orange"])
+            app.pf_show_cb.current(1)                 # kann ich herstellen
+            app._pf_show_changed()
+            self.assertEqual(set(app.pf_tv.get_children()), {"2389"})
+            self.assertEqual(list(app.pf_tv.item("2389")["tags"]), ["d_grey"])
+            app.pf_show_cb.current(3)                 # kommt noch
+            app._pf_show_changed()
+            self.assertEqual(set(app.pf_tv.get_children()), {"22759", "1292977", "18560"})
+            # was wäre mit Fertigkeit 300?
+            app.pf_skill_var.set("300")
             app._pf_skill_changed()
             pump(0.5)
-            self.assertEqual(set(app.pf_tv.get_children()), {"2389", "12086", "18402", "1229504"})
-            self.assertEqual(list(app.pf_tv.item("2389")["tags"]), ["d_grey"])
-            self.assertEqual(list(app.pf_tv.item("18402")["tags"]), ["d_orange"])
-            self.assertEqual(app.cfg["prof_my_skill"], 215)
-            app.pf_only_var.set(False)
+            self.assertEqual(set(app.pf_tv.get_children()), set())
+            self.assertEqual(app.cfg["prof_my_skill"], 300)
+            app.pf_show_cb.current(0)
+            app._pf_show_changed()
+            # Material ohne Preis und ohne Händler: woher?
+            app.pf_tv.selection_set("1292977")
+            pump(0.2)
+            self.assertIn("sammeln, farmen oder im AH kaufen", text())
+            # kein Charakter: Status aus der eingetippten Fertigkeit, ✓ wenn irgendwer es kennt
+            app.pf_char_cb.current(0)
+            app._pf_char_changed()
             app.pf_skill_var.set("")
             app._pf_skill_changed()
             pump(0.5)
+            self.assertEqual(app.pf_tv.item("2389", "values")[4], "✓")
+            self.assertEqual(app.pf_tv.item("18402", "values")[4], "")
             # anderer Beruf, Wowhead sperrt: Hinweis statt Absturz, kein zweiter Abruf während der Pause
             blocked.append(1)
             app.pf_prof_cb.current(app._pf_prof_ids.index(171))
@@ -348,6 +391,32 @@ class PageTests(unittest.TestCase):
             app.profession_refresh(manual=True)
             pump(3, until=lambda: len(calls) > n and app.banners.get("prof-load") is not None)
             self.assertIsNotNone(app.banners.get("prof-load"))
+            # Wowhead lässt Programme nicht durch: Hinweis mit Weg über den Browser, Seite aus dem Download-Ordner
+            blocked.clear()
+            app._pf_block_until = 0.0
+            app.dismiss("prof-load")
+            challenge.append(1)
+            app.pf_prof_cb.current(app._pf_prof_ids.index(202))
+            app._pf_prof_changed()
+            pump(2, until=lambda: ("forever", "de", 202) in app._pf_errors and app.pf_import_card.winfo_manager())
+            self.assertEqual(app.pf_import_card.winfo_manager(), "pack")
+            self.assertIn("Noch keine Rezepte", app.pf_info_var.get())
+            self.assertIsNone(app.banners.get("prof-load"), "no warning banner – the box explains it")
+            n = len(calls)
+            app.show_page("addons")
+            app.show_page("professions")
+            pump(0.3)
+            self.assertEqual(len(calls), n, "not asked again while Wowhead only lets browsers through")
+            saved = F.SKILL_197.replace("<title>Schneiderei - Fertigkeit - WoW Forever</title>",
+                                        '<title>Ingenieurskunst - Fertigkeit - WoW Forever</title>'
+                                        '<link rel="canonical" href="https://www.wowhead.com/forever/de/skill=202/ingenieurskunst">')
+            (downloads / "Ingenieurskunst - Fertigkeit - WoW Forever.html").write_text(saved + " " * 20000, encoding="utf-8")
+            pump(8, until=lambda: app._pf_rec() is not None and app.pf_tv.get_children())
+            self.assertEqual(len(app.pf_tv.get_children()), 7, "read from the saved page")
+            self.assertEqual(app.pf_import_card.winfo_manager(), "", "box goes away")
+            self.assertTrue((lz.config_dir() / "professions" / "forever-de-202.json").exists())
+            challenge.clear()
+            app._pf_challenge = 0.0
             # zurück zur Schneiderei: kommt aus dem Speicher; die Pause ist vorbei
             blocked.clear()
             app._pf_block_until = 0.0
@@ -365,6 +434,7 @@ class PageTests(unittest.TestCase):
             pump(0.3)
         finally:
             UI.fetch_profession, UI.fetch_detail, UI.load_prices = old
+            UI.downloads_dir = old_dl
             for job in app.tk.splitlist(app.tk.call("after", "info")):
                 app.after_cancel(job)
             app.destroy()
@@ -374,3 +444,65 @@ class PageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChallengeTests(unittest.TestCase):
+    """Wowhead lässt nur Browser durch: HTTP 202 ohne Inhalt mit x-amzn-waf-action – eine klare Meldung statt
+    „keine Rezeptliste“, und eine gespeicherte Seite lässt sich einlesen."""
+
+    def test_challenge_is_recognised(self):
+        from unittest import mock
+        import leeroy.wowhead as W
+
+        class Resp(io.BytesIO):
+            status = 202
+            headers = {"x-amzn-waf-action": "challenge"}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+        with mock.patch.object(W.urllib.request, "urlopen", lambda req, timeout=20: Resp(b"")):
+            with self.assertRaises(WowheadChallenge) as ctx:
+                W.wowhead_text("https://www.wowhead.com/forever/de/skill=202")
+        self.assertIn("Schutzprüfung", str(ctx.exception))
+        self.assertTrue(W.is_challenge(202, {}, b"  "))
+        self.assertFalse(W.is_challenge(200, {}, b"<html>"))
+
+    def test_saved_page(self):
+        folder = Path(tempfile.mkdtemp(prefix="saved-"))
+        page = F.SKILL_197.replace("</title>", '</title><link rel="canonical" '
+                                   'href="https://www.wowhead.com/forever/de/skill=197/schneiderei">')
+        (folder / "Schneiderei - Fertigkeit - WoW Forever.html").write_text(page + " " * 20000, encoding="utf-8")
+        (folder / "anderes.html").write_text("<html>" + " " * 30000 + "</html>", encoding="utf-8")
+        found = P.find_saved_pages(folder)
+        self.assertEqual([f.name for f in found], ["Schneiderei - Fertigkeit - WoW Forever.html"])
+        rec = P.import_saved_page(found[0])
+        self.assertEqual((rec["edition"], rec["lang"], rec["skill"], len(rec["recipes"])), ("forever", "de", 197, 7))
+        self.assertEqual(P.find_saved_pages(folder, since=found[0].stat().st_mtime), [], "only newer files")
+        self.assertEqual(P.page_identity('<meta property="og:url" content="https://www.wowhead.com/classic/skill=164">'),
+                         ("classic", "en", 164))
+        with self.assertRaises(ValueError):
+            P.import_saved_page(folder / "anderes.html")
+
+    def test_categories_and_characters(self):
+        rec = P.parse_skill_page(F.SKILL_197, "de")
+        rec["items"]["900"] = {"n": "Großes Schwert", "c": 2, "sc": 8, "sl": 17}
+        rec["items"]["901"] = {"n": "Trank", "c": 0, "sc": 1, "sl": 0}
+        self.assertEqual(P.category_path({"name": "x", "creates": [900, 1, 1]}, rec), ("weapon", "2h", "sword"))
+        self.assertEqual(P.category_path({"name": "x", "creates": [901, 1, 1]}, rec), ("consumable", "potion"))
+        self.assertEqual(P.category_path({"name": "Armschiene verzaubern - Ausdauer"}, rec), ("enchant", "t:Armschiene"))
+        self.assertEqual(P.category_path({"name": "x", "creates": [999, 1, 1]}, rec), ("unknown",))
+        chars = {"Rosa-Forever": {"name": "Rosa", "recipes": {"Schneiderei": {"rank": 215, "max": 225,
+                                                                              "list": {"Rote Leinenrobe": {}}}}},
+                 "Tom-Forever": {"name": "Tom", "skills": [{"name": "Schneiderei", "rank": 40}]},
+                 "Kim-Forever": {"name": "Kim", "skills": [{"name": "Alchimie", "rank": 300}]}}
+        cs = P.chars_with(chars, 197)
+        self.assertEqual([(c["name"], c["rank"], c["book"]) for c in cs], [("Rosa", 215, True), ("Tom", 40, False)])
+        by = {r["name"]: r for r in rec["recipes"]}
+        self.assertEqual(P.char_status(by["Rote Leinenrobe"], cs[0]), "known")
+        self.assertEqual(P.char_status(by["Runenstoffgürtel"], cs[0]), "learnable")
+        self.assertEqual(P.char_status(by["Mondstoffrobe"], cs[0]), "later")
+        self.assertTrue(P.matches_show("later", "missing") and not P.matches_show("known", "missing"))
+        self.assertEqual(P.reagent_origin(2320, rec)["vendor"], 10)

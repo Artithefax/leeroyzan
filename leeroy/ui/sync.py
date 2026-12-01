@@ -15,8 +15,8 @@ from ..config import log, save_config
 from ..constants import APP_VERSION
 from ..files import addons_dir, disabled_dir, install_zip, open_in_explorer
 from ..i18n import tr
-from ..sync import (CATEGORIES, CONFIG_KEYS, addon_inventory, fetch_pack, load_state, note_error, note_install_try, sync_dir,
-                    sync_once)
+from ..sync import (CATEGORIES, CONFIG_KEYS, addon_inventory, fetch_pack, load_state, note_error, note_install_try, richer_side,
+                    sync_dir, sync_once)
 from ..syncstore import TOKEN_URL, StoreError, cloud_folders, device_id, device_name, make_store
 from ..wow import list_flavors, running_wow
 from .theme import THEME
@@ -245,16 +245,33 @@ class SyncMixin:
             return
         others = res.get("others") or []
         who = ", ".join(f"„{o['name']}“" for o in others[:3])
-        when = datetime.fromtimestamp(others[0]["updated"]).strftime(tr("%d.%m.%Y  %H:%M")) if others else "?"
-        options = [tr("Stand der Ablage übernehmen (empfohlen für einen neuen PC)"),
-                   tr("Zusammenführen – je Datei gilt die neuere"),
-                   tr("Diesen PC hochladen – er gilt als der aktuelle Stand")]
+        mine, theirs = res.get("mine") or {}, res.get("theirs") or {}
+        richer = richer_side(mine, theirs)
+        modes = ["remote", "newest", "local"]
+        labels = {"remote": tr("Stand der Ablage übernehmen – für einen neuen PC"),
+                  "newest": tr("Zusammenführen – je Datei gilt die neuere"),
+                  "local": tr("Diesen PC hochladen – er gilt als der aktuelle Stand")}
+        if richer == "mine":                         # dieser PC hat viel mehr: nicht vom fast leeren überschreiben
+            modes = ["local", "newest", "remote"]
+        elif richer == "":
+            modes = ["newest", "remote", "local"]
+        options = [labels[m] + (" " + tr("(empfohlen)") if i == 0 else "") for i, m in enumerate(modes)]
+        text = tr("In der Sync-Ablage liegt schon ein Stand von {0}. Wie soll dieser PC einsteigen? Was dabei hier "
+                  "überschrieben wird, sichert Leeroyzan vorher.", who)
+        text += "\n\n" + tr("Dieser PC: {0}", self._sync_amount(mine)) + "\n" + tr("Ablage ({0}): {1}", who,
+                                                                                    self._sync_amount(theirs))
+        if richer == "mine":
+            text += "\n\n" + tr("Achtung: Dieser PC hat deutlich mehr Daten als die Ablage. Übernimmst du die Ablage, "
+                                 "ersetzt sie deine Addon-Einstellungen hier.")
         self._sync_set_status(tr("Wartet auf deine Entscheidung, wie dieser PC einsteigt."))
         self._sync_asking = True
         try:
-            pick = self.ask_choice(tr("In der Sync-Ablage liegt schon ein Stand von {0} (zuletzt {1}). Wie soll dieser "
-                                      "PC einsteigen? Was dabei hier überschrieben wird, sichert Leeroyzan vorher.",
-                                      who, when), options, default=0, ok=tr("Abgleichen"))
+            pick = self.ask_choice(text, options, default=0, ok=tr("Abgleichen"))
+            if pick is not None and modes[pick] == "remote" and richer == "mine" and not self.ask(
+                    tr("Wirklich die Ablage übernehmen? Dann ersetzen die Daten von {0} ({1}) die von diesem PC ({2}). "
+                       "Die bisherigen liegen danach unter „Vorherige Stände“.", who, self._sync_amount(theirs),
+                       self._sync_amount(mine)), yes=tr("Ablage übernehmen"), no=tr("Zurück")):
+                pick = None
         finally:
             self._sync_asking = False
         if pick is None:
@@ -264,7 +281,18 @@ class SyncMixin:
                 then()
             return
         self.dismiss("syncmode")
-        self.sync_now(reason, then=then, mode=("remote", "newest", "local")[pick])
+        self.sync_now(reason, then=then, mode=modes[pick])
+
+
+    @staticmethod
+    def _sync_amount(d: dict) -> str:
+        """„34 Dateien, 12,3 MB, zuletzt geändert 01.12.2026 19:02“."""
+        size = int(d.get("bytes") or 0)
+        amount = f"{size / 1048576:.1f} MB" if size >= 1048576 else f"{max(1, round(size / 1024)) if size else 0} KB"
+        text = tr("{0} Dateien, {1}", int(d.get("files") or 0), amount)
+        if d.get("newest"):
+            text += ", " + tr("zuletzt geändert {0}", datetime.fromtimestamp(d["newest"]).strftime(tr("%d.%m.%Y  %H:%M")))
+        return text
 
     # ----- Ergebnis übernehmen -------------------------------------------------------------- #
     def _sync_apply(self, res: dict, reason: str, wtf_ok: bool):

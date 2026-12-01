@@ -398,6 +398,50 @@ function Skin.Button(parent, label, w, onClick)
 	return b
 end
 
+-- A picture button in the game's style: own art (Media\<icon>), lights up under the mouse, sinks
+-- in when pressed, a tooltip instead of a label and the little Leeroyzan shield in the top right
+-- corner. opts: size, icon, title, text (tooltip lines), onClick, badge (default true)
+Skin.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
+function Skin.IconButton(parent, opts)
+	local size = opts.size or 32
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(size, size)
+	local icon = b:CreateTexture(nil, "ARTWORK")
+	icon:SetAllPoints(b)
+	icon:SetTexture(Skin.MEDIA .. opts.icon)
+	b.icon = icon
+	local glow = b:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetAllPoints(b)
+	glow:SetTexture(Skin.MEDIA .. opts.icon)
+	if glow.SetBlendMode then glow:SetBlendMode("ADD") end
+	glow:SetAlpha(0.35)
+	if opts.badge ~= false then
+		local badge = b:CreateTexture(nil, "OVERLAY")
+		local bs = math.max(11, math.floor(size * 0.4 + 0.5))
+		badge:SetSize(bs, bs)
+		badge:SetPoint("TOPRIGHT", b, "TOPRIGHT", 3, 3)
+		badge:SetTexture(Skin.ICON)
+		b.badge = badge
+	end
+	b:SetScript("OnMouseDown", function() icon:ClearAllPoints(); icon:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1); icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1, -1) end)
+	b:SetScript("OnMouseUp", function() icon:ClearAllPoints(); icon:SetAllPoints(b) end)
+	b:SetScript("OnEnter", function(self)
+		local tip = _G.GameTooltip
+		if not tip then return end
+		tip:SetOwner(self, "ANCHOR_RIGHT")
+		tip:SetText(opts.title or "", 1, 0.82, 0)
+		if opts.text then tip:AddLine(opts.text, 1, 1, 1, true) end
+		tip:Show()
+	end)
+	b:SetScript("OnLeave", function() if _G.GameTooltip then GameTooltip:Hide() end end)
+	b:SetScript("OnClick", function(self, ...)
+		Skin.Sound("IG_MAINMENU_OPTION_CHECKBOX_ON")
+		if opts.onClick then opts.onClick(self, ...) end
+	end)
+	b.label = opts.title
+	return b
+end
+
 ----------------------------------------------------------------------
 -- Banners: a golden bar at the top of the screen, with icon, sound and fade
 ----------------------------------------------------------------------

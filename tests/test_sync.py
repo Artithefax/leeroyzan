@@ -136,6 +136,23 @@ class FolderSyncTests(unittest.TestCase):
         self.assertFalse((b.wow / FL / "WTF" / "Config.wtf").exists())
         self.assertAlmostEqual(fresh.stat().st_mtime, T0, delta=1, msg="Zeit der Datei wie auf dem Ursprungs-PC")
 
+    def test_join_reports_how_much_each_side_has(self):
+        """Der fast leere Laptop war zuerst da, der Desktop mit allen Einstellungen steigt danach ein."""
+        b = self.b
+        b.write(b.sv() / "MoveAny.lua", "\nMoveAnyDB = {}\n", T0 + 900)
+        b.sync(self.store(), now=T0 + 1000)
+        self.seed_a()
+        self.a.write(self.a.sv() / "MoveAny.lua", "\nMoveAnyDB = {" + "x = 1, " * 60000 + "}\n", T0 + 500)
+        res = self.a.sync(self.store(), now=T0 + 1100)
+        self.assertTrue(res["need_mode"])
+        self.assertGreater(res["mine"]["bytes"], 300_000)
+        self.assertEqual(res["theirs"]["files"], 1)
+        self.assertEqual(sync.richer_side(res["mine"], res["theirs"]), "mine")
+        self.assertEqual(sync.richer_side(res["theirs"], res["mine"]), "theirs")
+        self.assertEqual(sync.richer_side({"bytes": 1000}, {"bytes": 1500}), "", "ähnlich viel")
+        self.assertEqual(sync.richer_side({"bytes": 0}, {"bytes": 40}), "theirs", "neuer, leerer PC")
+        self.assertIn("x = 1", (self.a.sv() / "MoveAny.lua").read_text(encoding="utf-8"), "nichts geändert")
+
     def test_changes_travel_both_ways(self):
         self.seed_a()
         a, b = self.a, self.b
@@ -694,6 +711,8 @@ class SyncWindowTests(unittest.TestCase):
                 self.assertTrue(self.pump(app, lambda: questie.exists() and pack.exists() and imported),
                                 f"asked={asked} banners={list(app.banners)} status={app.sync_status_var.get()}")
                 self.assertIn("DESKTOP", asked[0])
+                self.assertIn("Dieser PC: 0 Dateien", asked[0])
+                self.assertNotIn("Achtung", asked[0])
                 self.assertIn("vonA", questie.read_text(encoding="utf-8"))
                 self.assertEqual(app.cfg["sets"], {FL: {"Raid": ["Questie"]}})
                 self.assertEqual(imported[0], ([{"t": "c", "i": 334372, "n": "Questie", "s": "questie"}], False))
@@ -724,6 +743,85 @@ class SyncWindowTests(unittest.TestCase):
                 app.sync_kind_var.set("folder")
                 app._sync_kind_changed()
                 app.update()
+            finally:
+                for job in app.tk.splitlist(app.tk.call("after", "info")):
+                    app.after_cancel(job)
+                app.destroy()
+                if old_cfg is not None:
+                    lzconfig.CONFIG_FILE.write_bytes(old_cfg)
+                lzconfig._LAST_SAVED.clear()
+
+
+@unittest.skipUnless(HAS_DISPLAY, "needs tkinter and a display")
+class SyncJoinGuardTests(unittest.TestCase):
+    """Der PC mit den Daten steigt nach dem fast leeren ein: Leeroyzan empfiehlt „Diesen PC hochladen“ und fragt nach,
+    bevor die Ablage ihn überschreibt."""
+
+    def test_richer_pc_is_not_overwritten_by_accident(self):
+        import leeroy.api as lz
+        from leeroy import config as lzconfig
+        base = Path(tempfile.mkdtemp(prefix="guard-", dir=TMP))
+        cloud = base / "OneDrive"
+        cloud.mkdir()
+        laptop = PC("LAPTOP", base)
+        laptop.write(laptop.sv() / "MoveAny.lua", "\nMoveAnyDB = {}\n", time.time() - 100)
+        laptop.sync(syncstore.FolderStore(str(cloud)), now=time.time() - 90)
+        wow = base / "DESKTOP" / "World of Warcraft"
+        (wow / FL / "Interface" / "AddOns").mkdir(parents=True)
+        mine = wow / FL / "WTF" / "Account" / "1#1" / "SavedVariables" / "MoveAny.lua"
+        mine.parent.mkdir(parents=True)
+        mine.write_text("\nMoveAnyDB = {" + "scale = 1.5, " * 40000 + "}\n", encoding="utf-8")
+        data = base / "DESKTOP" / "Leeroyzan-Data"
+        old_cfg = lzconfig.CONFIG_FILE.read_bytes() if lzconfig.CONFIG_FILE.exists() else None
+        lzconfig.CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        lzconfig.CONFIG_FILE.write_text(json.dumps({
+            "wow_root": str(wow), "flavor": FL, "language": "de", "check_on_start": False, "self_update_mode": "off",
+            "test_autosync": False, "hotfix_autoload": False, "prof_autoload": False, "wow_update_check": False,
+            "sync_on": True, "sync_kind": "folder", "sync_folder": str(cloud),
+            "sync_cats": ["leeroyzan", "leeroylink", "addondata"]}), encoding="utf-8")
+        lzconfig._LAST_SAVED.clear()
+        with mock.patch.object(sync, "config_dir", lambda: data):
+            app = lz.App()
+            try:
+                app.update()
+                seen = []
+
+                def answer():
+                    for key, frame in list(app.banners.items()):
+                        if not key.startswith("ask"):
+                            continue
+                        text = frame._wrap_label.cget("text")
+                        seen.append(text)
+                        if len(seen) == 1:                     # Frage: absichtlich „Ablage übernehmen“ wählen
+                            def walk(w):
+                                yield w
+                                for c in w.winfo_children():
+                                    yield from walk(c)
+                            combo = [w for w in walk(frame) if w.winfo_class() == "TCombobox"]
+                            values = combo[0].cget("values")
+                            combo[0].set([v for v in values if "Ablage übernehmen" in v][0])
+                            seen.append(list(values))
+                            frame._buttons[0].invoke()
+                        elif len(seen) == 3:                   # Rückfrage: „Zurück“
+                            frame._buttons[1].invoke()
+                            return
+                        app.after(50, answer)
+                        return
+                    app.after(50, answer)
+                app.after(50, answer)
+                app.sync_now("manual")
+                deadline = time.time() + 15
+                while time.time() < deadline and "syncmode" not in app.banners:
+                    app.update()
+                    time.sleep(0.02)
+                self.assertIn("syncmode", app.banners, seen)
+                question, options, confirm = seen[0], seen[1], seen[2]
+                self.assertIn("Achtung", question)
+                self.assertIn("Dieser PC: 1 Dateien", question)
+                self.assertTrue(options[0].startswith("Diesen PC hochladen") and "(empfohlen)" in options[0], options)
+                self.assertIn("Wirklich die Ablage übernehmen", confirm)
+                self.assertIn("scale = 1.5", mine.read_text(encoding="utf-8"), "nichts überschrieben")
+                self.assertTrue(app._sync_need_mode)
             finally:
                 for job in app.tk.splitlist(app.tk.call("after", "info")):
                     app.after_cancel(job)
