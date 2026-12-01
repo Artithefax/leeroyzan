@@ -3,6 +3,17 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.12.0
+
+### New: Sync between PCs – your addon data and Leeroyzan data on every PC
+Playing on a desktop and a laptop? Blizzard keeps level, gear, gold and quests anyway – **Settings → Sync between PCs** now brings along everything your addons and Leeroyzan saved on a PC.
+- **What travels along** (each can be switched off): Leeroyzan data (sessions and statistics, guides, builds, friends' AH prices, sets, statistics templates, game waypoints), **Leeroylink data** (characters with bags and bank, notes, tasks, loot diary, map), the **data of all addons** (every *SavedVariables* file in the WTF folder and the addon selection per character) and **missing addons** – installed on the other PC from CurseForge or GitHub, addons without a source as a package.
+- **Two ways:** a **cloud folder** (OneDrive, Google Drive, Dropbox, NAS – Leeroyzan suggests the ones it finds) or a **private GitHub repository** (Leeroyzan creates `<you>/leeroyzan-sync` as a private repository; the token stays encrypted on your PC).
+- **Automatic:** after Leeroyzan starts, **before *Play*** (WoW starts once the newest state is there, or at once with *Start without waiting*), **after you quit WoW** and every five minutes; *Sync now* any time. WoW files only while WoW is closed; graphics settings and key bindings stay per PC.
+- **Played on both PCs without syncing?** Leeroylink data is merged (each character from the PC it was played on last, sessions, loot and prices of both, recipes joined); for other addons the newer file wins and you are told which files that were.
+- **Nothing is lost:** anything a sync overwrites is kept for 14 days (*Previous versions*). A new PC is asked once how it joins – take over the store (recommended), merge, or upload this PC. Copying the portable Leeroyzan folder to another PC is recognised.
+- Six new test points on the **Tests** page (area *Sync between PCs*).
+
 ## 2.11.0
 
 ### New: Professions – a professions wiki from Wowhead

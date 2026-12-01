@@ -176,3 +176,92 @@ def parse_lua_savedvariables(text: str) -> dict:
         r.i = m.end()
         r.expect("=")
         out[m.group()] = r.value()
+
+
+# --------------------------------------------------------------------------- #
+# SavedVariables schreiben (für den Sync zwischen PCs: zusammengeführte Leeroylink-Daten)
+# --------------------------------------------------------------------------- #
+
+_LUA_KEYWORDS = {"and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local",
+                 "nil", "not", "or", "repeat", "return", "then", "true", "until", "while"}
+
+
+def _lua_str(text: str) -> str:
+    out = ['"']
+    for ch in text:
+        o = ord(ch)
+        if ch == "\\":
+            out.append("\\\\")
+        elif ch == '"':
+            out.append('\\"')
+        elif ch == "\n":
+            out.append("\\n")
+        elif ch == "\r":
+            out.append("\\r")
+        elif o < 32 or o == 127:
+            out.append(f"\\{o:03d}")
+        else:
+            out.append(ch)
+    out.append('"')
+    return "".join(out)
+
+
+def _lua_num(v) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, int):
+        return str(v)
+    if v != v or v in (float("inf"), float("-inf")):
+        return "0"
+    return str(int(v)) if v.is_integer() and abs(v) < 2 ** 53 else repr(v)
+
+
+def _lua_dump(v, ind: str, out: list[str]) -> None:
+    if v is None:
+        out.append("nil")
+    elif isinstance(v, (bool, int, float)):
+        out.append(_lua_num(v))
+    elif isinstance(v, str):
+        out.append(_lua_str(v))
+    elif isinstance(v, (list, tuple)):
+        if not v:
+            out.append("{}")
+            return
+        inner = ind + "\t"
+        out.append("{\n")
+        for x in v:
+            out.append(inner)
+            _lua_dump(x, inner, out)
+            out.append(",\n")
+        out.append(ind + "}")
+    elif isinstance(v, dict):
+        if not v:
+            out.append("{}")
+            return
+        inner = ind + "\t"
+        out.append("{\n")
+        for k, x in v.items():
+            out.append(inner)
+            if isinstance(k, str) and _LUA_NAME.fullmatch(k) and k not in _LUA_KEYWORDS:
+                out.append(k)
+            else:
+                out.append("[")
+                _lua_dump(k, "", out)
+                out.append("]")
+            out.append(" = ")
+            _lua_dump(x, inner, out)
+            out.append(",\n")
+        out.append(ind + "}")
+    else:
+        out.append(_lua_str(str(v)))
+
+
+def dump_lua_savedvariables(values: dict) -> str:
+    """Gegenstück zu parse_lua_savedvariables: {Variablenname: Wert} als SavedVariables-Datei, wie WoW sie liest.
+    Zahlen bleiben genau (keine Rundung), Texte werden als UTF-8 geschrieben."""
+    out: list[str] = []
+    for name, value in values.items():
+        out.append("\n" + name + " = ")
+        _lua_dump(value, "", out)
+        out.append("\n")
+    return "".join(out)

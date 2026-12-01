@@ -459,7 +459,9 @@ class SharePage:
 
         self.run_bg(tr("Exportiere Paket"), lambda: export_pack(sel, sources, flavor, Path(dest)), done)
 
-    def _run_list_import(self, todo: list[dict], sets: dict, what: str | None = None):
+    def _run_list_import(self, todo: list[dict], sets: dict, what: str | None = None, browser: bool = True):
+        """Installiert die Einträge einer Download-Liste. browser=False (Sync im Hintergrund): Addons, die nur im
+        Browser zu laden sind, öffnet Leeroyzan erst auf Knopfdruck."""
         what = what or tr("aus der Liste")
         root, flavor = self.root_path, self.flavor
         gv = self.game[0] if self.game else ""
@@ -526,8 +528,14 @@ class SharePage:
             if errors:
                 self.warn(tr("Nicht installiert:") + "\n" + "\n".join(errors))
             if manual:
-                self.run_download_queue([cf_queue_item(i, a) for i, a, _ in manual],
-                                        tr("Im Browser laden (der Autor sperrt Programm-Downloads):"))
+                items = [cf_queue_item(i, a) for i, a, _ in manual]
+                intro = tr("Im Browser laden (der Autor sperrt Programm-Downloads):")
+                if browser:
+                    self.run_download_queue(items, intro)
+                else:
+                    self.notify(tr("{0} Addon(s) lassen sich nur im Browser laden (der Autor sperrt Programm-Downloads).",
+                                   len(items)), "update",
+                                [(tr("Im Browser laden"), lambda: self.run_download_queue(items, intro))], key="syncmanual")
             self.install_dependencies([a for repo, _, a, _ in ok if repo is None])
 
         self.run_bg(tr("Lade Addons {0}", what), job, done)

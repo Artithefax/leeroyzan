@@ -4,7 +4,7 @@ neue Punkte bekommen neue IDs, gestrichene werden nicht wiederverwendet.
 
 Voraussetzungen (needs): wow = WoW installiert, game = im Spiel testen, questie = QuestieDB installiert,
 cf = CurseForge-API-Key, discord = Discord-Webhook, auctionator = Auctionator im Spiel, friend = ein zweiter Spieler,
-github = GitHub-Konto.
+github = GitHub-Konto, pc2 = ein zweiter PC (oder ein zweites Windows-Konto) mit Leeroyzan.
 """
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ AREAS = {
     "travel": ("Unterwegs im Spiel", "Travel in the game"),
     "diagnose": ("Diagnose", "Diagnostics"),
     "layer": ("Layerwechsel", "Layer switch"),
+    "sync": ("Sync zwischen PCs", "Sync between PCs"),
 }
 
 NEEDS = {
@@ -44,6 +45,7 @@ NEEDS = {
     "auctionator": ("Auctionator", "Auctionator"),
     "friend": ("zweiter Spieler", "second player"),
     "github": ("GitHub-Konto", "GitHub account"),
+    "pc2": ("zweiter PC", "second PC"),
 }
 
 
@@ -514,6 +516,56 @@ CASES = [
         "Der Freund wird gefragt, lädt ein; du landest auf seinem Layer und verlässt die Gruppe nach ein paar Sekunden."),
        ("Switch to a friend", "Both with Leeroylink 0.11 or newer; /lz layer, Switch next to the friend.",
         "The friend is asked and invites; you land on their layer and leave the group after a few seconds.")),
+    # ----- Sync zwischen PCs ------------------------------------------------------------------- #
+    _c("sync-01", "sync", "pc2",
+       ("Einrichten mit Cloud-Ordner", "Einstellungen → Sync zwischen PCs: einschalten, „Cloud-Ordner“, einen Ordner von "
+        "OneDrive/Google Drive/Dropbox wählen (oder einen der gefundenen Knöpfe).",
+        "Im Ordner entsteht „Leeroyzan-Sync“; der Status zeigt „Abgeglichen: …“."),
+       ("Set up with a cloud folder", "Settings → Sync between PCs: switch on, Cloud folder, pick a OneDrive/Google Drive/"
+        "Dropbox folder (or one of the buttons for found folders).",
+        "A Leeroyzan-Sync folder appears in it; the status says Synced: …")),
+    _c("sync-02", "sync", "wow pc2",
+       ("Zweiter PC steigt ein", "Auf dem zweiten PC denselben Ordner wählen und auf die Frage „Stand der Ablage "
+        "übernehmen“ antworten.",
+        "Addon-Daten, Leeroylink-Daten, Sitzungen, Guides, Builds und Sets vom ersten PC sind da; was überschrieben wurde, "
+        "liegt unter „Vorherige Stände“; Grafikeinstellungen bleiben, wie sie waren."),
+       ("Second PC joins", "On the second PC pick the same folder and answer the question with Take over the state from "
+        "the store.",
+        "Addon data, Leeroylink data, sessions, guides, builds and sets of the first PC are there; anything overwritten is "
+        "under Previous versions; graphics settings stay as they were.")),
+    _c("sync-03", "sync", "wow game pc2",
+       ("Nach dem Spielen, vor dem Spielen", "Auf PC A spielen, WoW beenden, Leeroyzan kurz laufen lassen; auf PC B "
+        "„Spielen“ drücken.",
+        "B zeigt „Hole vor dem Start den neuesten Stand …“ und startet danach WoW; im Spiel sind die Addon-Einstellungen, "
+        "Notizen, Aufgaben und Charaktere von A da, die Sitzung von A steht unter Sitzungen."),
+       ("After playing, before playing", "Play on PC A, quit WoW, leave Leeroyzan running for a moment; press Play on PC B.",
+        "B shows Getting the latest state … and then starts WoW; in the game the addon settings, notes, tasks and "
+        "characters of A are there, A's session is listed under Sessions.")),
+    _c("sync-04", "sync", "wow pc2 cf",
+       ("Fehlende Addons", "Auf PC A ein Addon von CurseForge und ein Addon ohne Quelle (aus einer ZIP) installieren; "
+        "dann auf PC B abgleichen. Danach eines davon auf B entfernen und erneut abgleichen.",
+        "B installiert beide von selbst (das ohne Quelle aus dem mitgeschickten Paket); das auf B entfernte kommt nicht "
+        "wieder, auf A bleibt es."),
+       ("Missing addons", "On PC A install an addon from CurseForge and one without a source (from a ZIP); then sync on "
+        "PC B. Then remove one of them on B and sync again.",
+        "B installs both by itself (the one without a source from the package sent along); the one removed on B does not "
+        "come back, on A it stays.")),
+    _c("sync-05", "sync", "wow game pc2",
+       ("Auf beiden PCs gespielt", "Sync auf einem PC kurz aus (oder offline): auf beiden PCs spielen, dann auf beiden "
+        "abgleichen.",
+        "Leeroylink-Daten werden zusammengeführt (Charaktere und Sitzungen beider PCs); bei anderen Addons gilt die neuere "
+        "Datei, Hinweis „Auf beiden PCs geändert“ mit dem Ordner der älteren."),
+       ("Played on both PCs", "Turn sync off on one PC for a while (or go offline): play on both PCs, then sync on both.",
+        "Leeroylink data is merged (characters and sessions of both PCs); for other addons the newer file wins, with the "
+        "note Changed on both PCs and the folder of the older one.")),
+    _c("sync-06", "sync", "pc2 github",
+       ("Über GitHub statt Ordner", "„Privates GitHub-Repo“ wählen, „Token erstellen ↗“ (Berechtigung „repo“), Token "
+        "eintragen, Repo leer lassen; auf dem zweiten PC dasselbe.",
+        "Leeroyzan legt <Name>/leeroyzan-sync als privates Repo an und gleicht darüber ab; ein öffentliches Repo lehnt es ab."),
+       ("Through GitHub instead of a folder", "Choose Private GitHub repository, Create token ↗ (repo permission), enter "
+        "the token, leave the repository empty; the same on the second PC.",
+        "Leeroyzan creates <name>/leeroyzan-sync as a private repository and syncs through it; a public repository is "
+        "refused.")),
 ]
 
 
