@@ -107,7 +107,7 @@ Blizzard keeps your level, gear, gold, quests and talents on its servers – tha
 
 **When:** right after Leeroyzan starts, before *Play* (WoW starts once the newest state is there – or at once with *Start without waiting*), after you quit WoW and otherwise every five minutes. WoW files are only synced while WoW is closed, because WoW rewrites them when you log out; Leeroyzan data also syncs while you play. Start WoW with *Play* and leave Leeroyzan running for a moment after playing, then the other PC always gets the newest state.
 
-**First connection:** when the store already holds another PC's state, Leeroyzan asks how this PC joins: *take over the state from the store* (for a new PC), *merge* (newer file wins) or *upload this PC*.
+**First connection:** when the store already holds another PC's state, Leeroyzan asks how this PC joins: *take over the state from the store* (for a new PC), *merge* (newer file wins) or *upload this PC*. It shows how much data each side has and recommends the matching answer; if this PC has much more data than the store, taking over the store needs a second confirmation.
 
 **Nothing is lost:** whatever a sync overwrites (or a version that lost against a newer one) is kept for 14 days under `Leeroyzan-Data\sync\vorher` (*Previous versions*). Deleting a guide or session on one PC deletes it on the others; WoW files are never deleted by the sync.
 

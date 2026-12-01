@@ -3,6 +3,13 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.12.1
+
+### Sync between PCs: a PC full of data is no longer overwritten by a nearly empty one
+- When a PC joins the sync, the question now shows **how much data each side has** (files, size, last change) and recommends the right answer: *Upload this PC* if this PC has much more, *Take over the store* for a new or empty PC, *Merge* if both have about the same.
+- Choosing *Take over the store* although this PC has much more data asks once more before anything is replaced.
+- If this already happened to you: your previous files are kept under *Settings → Sync between PCs → Previous versions* (`Leeroyzan-Data\sync\vorher\<time>`). Close WoW, copy the `Account` folder from `wtf\<game version>` there back into the game's `WTF` folder, then press *Sync now*.
+
 ## 2.12.0
 
 ### New: Sync between PCs – your addon data and Leeroyzan data on every PC
