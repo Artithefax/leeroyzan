@@ -549,6 +549,100 @@ LZ.coreCommands["ui"] = function()
 	LZ:Print(T("Oberfläche: ", "Interface: ") .. (#parts > 0 and table.concat(parts, ", ") or T("noch nichts geöffnet", "nothing opened yet")))
 end
 
+----------------------------------------------------------------------
+-- Context menus. tree = { { text, fn } | { text, children } | { text, checked, fn, keep } | { sep = true } }
+-- checked = true/false makes a check box (radio = true: a round one), keep = true keeps the menu open.
+-- The classic drop-down opens a submenu at the right edge of the row it came from, which lies inside
+-- its own list – so the submenu covers the arrows; Skin.Menu moves it next to the list.
+----------------------------------------------------------------------
+local menus = {}
+local SUB_GAP = 2
+function Skin.TidySubmenu(level)
+	level = tonumber(level)
+	local open = _G.UIDROPDOWNMENU_OPEN_MENU
+	if not level or level < 2 or not open or not menus[open] then return end
+	local list, parent = _G["DropDownList" .. level], _G["DropDownList" .. (level - 1)]
+	if not (list and parent and list.GetPoint) then return end
+	local point, rel, relPoint, _, y = list:GetPoint(1)
+	if type(rel) ~= "table" or type(relPoint) ~= "string" or not (rel.GetRight and parent.GetRight) then return end
+	local x
+	if relPoint:find("RIGHT") then
+		local pr, rr = parent:GetRight(), rel:GetRight()
+		if pr and rr then x = pr - rr + SUB_GAP end
+	else
+		local pl, rl = parent:GetLeft(), rel:GetLeft()
+		if pl and rl then x = pl - rl - SUB_GAP end
+	end
+	if not x then return end
+	list:ClearAllPoints()
+	list:SetPoint(point, rel, relPoint, x, y or 0)
+end
+
+local hooked = false
+function Skin.Menu(name, anchor, title, tree)
+	local MU = _G.MenuUtil
+	if MU and MU.CreateContextMenu then
+		local function fill(root, list)
+			for _, e in ipairs(list) do
+				if e.sep then
+					if root.CreateDivider then root:CreateDivider() end
+				elseif e.children then
+					fill(root:CreateButton(e.text), e.children)
+				elseif e.checked ~= nil and root.CreateCheckbox then
+					local make = (e.radio and root.CreateRadio) or root.CreateCheckbox
+					make(root, e.text, function() return e.isOn and e.isOn() or e.checked end, function() LZ:Safe(e.fn) end)
+				else
+					root:CreateButton(e.text, function() LZ:Safe(e.fn) end)
+				end
+			end
+		end
+		MU.CreateContextMenu(anchor or UIParent, function(_, root)
+			if title then root:CreateTitle(title) end
+			fill(root, tree)
+		end)
+		return true
+	end
+	local Init, Add, Toggle = _G.UIDropDownMenu_Initialize, _G.UIDropDownMenu_AddButton, _G.ToggleDropDownMenu
+	if not (Init and Add and Toggle) then return false end
+	local dd = _G[name]
+	if not dd then dd = CreateFrame("Frame", name, UIParent, "UIDropDownMenuTemplate") end
+	menus[dd] = true
+	if not hooked and _G.hooksecurefunc then
+		hooked = true
+		hooksecurefunc("ToggleDropDownMenu", function(level) LZ:Safe(Skin.TidySubmenu, level) end)
+	end
+	Init(dd, function(_, level, menuList)
+		if (level or 1) == 1 and not menuList and title then
+			Add({ text = title, isTitle = true, notCheckable = true }, level)
+		end
+		for _, e in ipairs(menuList or tree) do
+			if e.sep then
+				if _G.UIDropDownMenu_AddSeparator then _G.UIDropDownMenu_AddSeparator(level) end
+			else
+				local info = { text = e.text, notCheckable = true }
+				if e.children then
+					info.hasArrow, info.menuList = true, e.children
+				else
+					if e.checked ~= nil then
+						info.notCheckable, info.checked, info.isNotRadio = nil, e.isOn and e.isOn() or e.checked, not e.radio
+						info.keepShownOnClick = e.keep
+					end
+					local fn, keep = e.fn, e.keep
+					-- run after the menu is closed (closing it in its own click handler can swallow the click)
+					info.func = function()
+						if keep then LZ:Safe(fn) return end
+						if _G.CloseDropDownMenus then _G.CloseDropDownMenus() end
+						if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0, function() LZ:Safe(fn) end) else LZ:Safe(fn) end
+					end
+				end
+				Add(info, level)
+			end
+		end
+	end, "MENU")
+	Toggle(1, nil, dd, anchor or "cursor", 0, 0)
+	return true
+end
+
 LZ.coreCommands["banner"] = function()
 	Skin.Banner({ title = "Leeroylink", text = T("So sehen Einblendungen aus. Klick schließt sie.", "This is what banners look like. Click to close."),
 		sound = "UI_EPICLOOT_TOAST" })

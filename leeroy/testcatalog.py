@@ -286,15 +286,17 @@ CASES = [
         "Numbers and chart match the sessions.")),
     _c("sessions-07", "sessions", "game",
        ("Maskottchen im Spiel", "Einloggen (nicht Höchststufe), eine Quest fertig machen, ein paar Gegner besiegen; "
-        "Rechtsklick auf das Maskottchen → Figur → Murloc; /lz maskottchen größe 1.3.",
-        "Unten rechts steht eine Figur aus dem Spiel mit Stufe/%, offenen Quest-EP, erholten EP, EP/h (nach 5 Min.), "
-        "Zeit bis zum Level und Sitzungszeit. Sprechblasen bei Begrüßung, fertiger Quest und Stufenaufstieg; die Figur "
-        "wechselt, die Größe passt sich an, die Position bleibt nach /reload."),
+        "Rechtsklick auf das Maskottchen → Figur → Klassiker → Murloc; Werte → EP/h aus; Darstellung → Figur rechts; "
+        "Strg+Mausrad über der Figur; einen Kampf beginnen.",
+        "Unten rechts steht eine Figur ohne Rahmen, die Werte schweben daneben, ohne sich zu überlappen; sie wippt, "
+        "dreht sich zur Maus und winkt zur Begrüßung. Sprechblasen bei fertiger Quest und Stufenaufstieg (Jubel, Leuchten); "
+        "Figur, Zeilen, Seite und Größe ändern sich sofort; im Kampf blendet sie aus und danach wieder ein; nach /reload "
+        "bleibt alles."),
        ("Mascot in the game", "Log in (not max level), finish a quest, defeat a few enemies; right-click the mascot → "
         "Figure → Murloc; /lz mascot size 1.3.",
-        "Bottom right a figure from the game shows level/%, pending quest XP, rested XP, XP/h (after 5 min), time to "
-        "level and session time. Bubbles on greeting, finished quest and level up; the figure changes, the size "
-        "adapts, the position stays after /reload.")),
+        "Bottom right a figure without a frame, the numbers float beside it without overlapping; it sways, turns to "
+        "the mouse and waves hello. Bubbles on a finished quest and a level up (cheer, glow); figure, lines, side and "
+        "size change at once; it fades out in combat and back in after; everything stays after /reload.")),
     _c("sessions-08", "sessions", "game friend",
        ("Levelrennen mit einem Freund", "/lz rennen → „Neues Rennen“ (Ziel ein paar Stufen höher); den Code an einen "
         "Freund schicken, der „Beitreten“ wählt und ihn einfügt; beide spielen; danach ausloggen und in Leeroyzan "

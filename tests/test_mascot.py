@@ -21,6 +21,13 @@ def first(x):
     return x[0] if isinstance(x, tuple) else x
 
 
+def frames(c, count: int, dt: float = 0.1) -> None:
+    """Lässt das OnUpdate des Maskottchens laufen (Überblenden, Bewegung, Sprechblase)."""
+    for _ in range(count):
+        c.advance(dt)
+        c.run(f"local f = LeeroylinkMascot; if f and f.shown and f:GetScript('OnUpdate') then f:GetScript('OnUpdate')(f, {dt}) end")
+
+
 def deliver(src: Client, *dsts: Client) -> list:
     """Bringt die Nachrichten von src zu den Empfängern: Gilde an Gildenmitglieder, Flüstern an den genannten."""
     msgs = src.take_outbox()
@@ -45,6 +52,8 @@ STUB.modelOK = true
 local origCreate = CreateFrame
 function CreateFrame(kind, ...)
     local f = origCreate(kind, ...)
+    f.SetAlpha = function(self, a) rawset(self, "a", a) end
+    f.GetAlpha = function(self) return rawget(self, "a") or 1 end
     if kind == "PlayerModel" then
         f.SetCreature = function(self, id) self.creature = id; self.unit = nil end
         f.SetUnit = function(self, u) self.unit = u; self.creature = nil end
@@ -78,19 +87,20 @@ class MascotTests(unittest.TestCase):
         self.assertEqual((st.level, st.need, st.questN, st.questXP, st.rested), (21, 9000, 1, 1500, 2000))
         self.assertAlmostEqual(st.pct, 10.0)
         self.assertEqual(c.stub.logSelection, 0, "the selection in the quest log is put back")
-        lines = "\n".join(str(x) for x in Client.items(m.Lines(m, st)))
-        self.assertIn("Stufe 21: 10.0 %", lines)
-        self.assertIn("Quests fertig: 1", lines)
-        self.assertIn("+1.500 EP", lines)
-        self.assertIn("Erholt: +2.000 EP", lines)
-        self.assertIn("EP/h nach 5 Min", lines, "no silly rate at the start")
+        lines = "\n".join(str(x.text) for x in Client.items(m.Lines(m, st)))
+        self.assertIn("Stufe 21 · 10,0 %", lines)
+        self.assertIn("noch 9.000 EP", lines)
+        self.assertIn("+1.500 EP aus 1 Quests", lines)
+        self.assertIn("+2.000 erholt", lines)
+        self.assertIn("EP/h ab 5 Min", lines, "no silly rate at the start")
+        self.assertIn("Sitzung: gerade begonnen", lines)
         # 10 Minuten spielen, 3000 EP: Rate und Zeit bis zum Level
         c.run("STUB.xp = 4000; STUB.fire('PLAYER_XP_UPDATE', 'player')")
         c.advance(600)
         st = m.Stats(m)
         self.assertGreater(st.rate, 0)
         self.assertIsNotNone(st.eta)
-        self.assertIn("Nächste Stufe in", "\n".join(str(x) for x in Client.items(m.Lines(m, st))))
+        self.assertIn("Level in ~", "\n".join(str(x.text) for x in Client.items(m.Lines(m, st))))
         # Begrüßung kam als Sprechblase, Klick-Bemerkung nennt die Quest-EP
         self.assertIn("Willkommen zurück", str(m.lastSaid) + c.chat() or "")
         self.assertIn("warten beim Questgeber", m.Remark(m, st))
@@ -100,9 +110,52 @@ class MascotTests(unittest.TestCase):
         self.assertIn("„Offen“ ist fertig", str(m.lastSaid))
         c.advance(7)
         self.assertIn("reichen für die nächste Stufe", str(m.lastSaid))
-        self.assertEqual(c.stub.model.anim, 60, "talks while the bubble shows")
+        self.assertEqual(c.stub.model.anim, 64, "exclaims while the bubble shows")
         c.advance(15)
-        self.assertEqual(c.stub.model.anim, 0)
+        frames(c, 20)
+        self.assertEqual(c.stub.model.anim, 0, "back to standing")
+
+    def test_look_and_hiding(self):
+        c = self.client("Rosenbert")
+        m = c.mascot
+        frames(c, 30)
+        self.assertGreater(c.lua.eval("LeeroylinkMascot:GetAlpha()"), 0.9, "faded in")
+        # Kampf: blendet aus, danach wieder ein
+        c.run("STUB.combat = true; function InCombatLockdown() return STUB.combat end; LZ.modules.Mascot:Refresh()")
+        self.assertEqual(m.hiddenBy, "combat")
+        frames(c, 30)
+        self.assertFalse(c.lua.eval("LeeroylinkMascot.shown"))
+        c.run("STUB.combat = false; LZ.modules.Mascot:Refresh()")
+        self.assertIsNone(m.hiddenBy)
+        frames(c, 30)
+        self.assertTrue(c.lua.eval("LeeroylinkMascot.shown"))
+        # alle Darstellungen, beide Seiten, Werte an/aus, Größe per Strg+Mausrad
+        for style in ("compact", "big", "figure", "normal"):
+            for side in ("right", "left"):
+                c.run(f'LZ.modules.Mascot.opt.style = "{style}"; LZ.modules.Mascot.opt.side = "{side}"; LZ.modules.Mascot:Refresh()')
+                frames(c, 3)
+        c.run('LZ.modules.Mascot.opt.lRate = false; LZ.modules.Mascot.opt.lKills = true')
+        keys = [str(x.key) for x in Client.items(m.Lines(m))]
+        self.assertNotIn("lRate", keys)
+        c.run('function IsControlKeyDown() return true end; LeeroylinkMascot:GetScript("OnMouseWheel")(LeeroylinkMascot, 1)')
+        self.assertAlmostEqual(m.opt.scale, 1.1)
+        # Menü: alle Gruppen und Untermenüs vorhanden, ein Eintrag schaltet um
+        tree = Client.items(m.MenuTree(m))
+        labels = [str(e.text) for e in tree if e.text]
+        for want in ("Figur", "Werte", "Darstellung", "Größe", "Ein- und Ausblenden", "Bewegung und Sprache"):
+            self.assertIn(want, labels)
+        figs = Client.items(tree[0].children)
+        groups = [str(e.text) for e in figs if e.children]
+        self.assertEqual(groups, ["Anführer", "Bösewichte", "Klassiker", "Tiere"])
+        self.assertGreaterEqual(sum(len(Client.items(e.children)) for e in figs if e.children), 25)
+        hide = Client.items(tree[4].children)
+        hide[2].fn()
+        self.assertTrue(m.opt.hideInstance)
+        c.run('LZ.modules.Mascot:SetFigure("ragnaros")')
+        self.assertEqual(c.lua.eval("rawget(STUB.model, 'creature')"), 11502)
+        c.run('LZ.modules.Mascot:SetFigure("random")')
+        self.assertIsNotNone(c.lua.eval("rawget(STUB.model, 'creature')"))
+        self.assertNotIn("ERROR", c.chat())
 
     def test_figures(self):
         c = self.client("Rosenbert")
@@ -119,7 +172,7 @@ class MascotTests(unittest.TestCase):
         c.run('LZ:HandleSlash("maskottchen größe 1,4"); LZ:HandleSlash("maskottchen aus")')
         self.assertAlmostEqual(m.opt.scale, 1.4)
         self.assertFalse(m.opt.window)
-        self.assertFalse(c.lua.eval("LeeroylinkMascot.shown"))
+        self.assertEqual(m.hiddenBy, "off", "fades out")
 
     def test_race_between_three(self):
         a = self.client("Rosenbert", 'STUB.inGuild = true; STUB.guild = { { name = "Kaelith-CAMWOWEU5Realm2PvP" } }')
@@ -160,7 +213,7 @@ class MascotTests(unittest.TestCase):
         self.assertIn("Thorgar hat dich überholt", str(a.mascot.lastSaid) + a.chat())
         st = a.mascot.Stats(a.mascot)
         self.assertEqual(st.race.place, 3, "Kaelith and I tie, the name decides")
-        self.assertIn("Auf nach 30: Platz 3 von 3", "\n".join(str(x) for x in Client.items(a.mascot.Lines(a.mascot, st))))
+        self.assertIn("Auf nach 30: Platz 3/3", "\n".join(str(x.text) for x in Client.items(a.mascot.Lines(a.mascot, st))))
         self.assertIn("Thorgar", a.race.Report(a.race))
         # Ziel erreicht
         c.run("STUB.level = 30; STUB.fire('PLAYER_XP_UPDATE', 'player')")
