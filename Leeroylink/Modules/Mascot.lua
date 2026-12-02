@@ -665,7 +665,7 @@ mod:Command({ "maskottchen", "mascot" }, function(self, rest)
 		self.opt.window = true
 		self:SetFigure(key)
 		return
-	elseif cmd == "größe" or cmd == "groesse" or cmd == "size" or cmd == "scale" then
+	elseif cmd:match("^gr") or cmd == "size" or cmd == "scale" then        -- größe; umlauts may not survive lower()
 		local v = tonumber(((arg or ""):gsub(",", ".")))
 		if not v then self:Print(T("Größe zwischen 0.5 und 2, z. B. /lz maskottchen größe 1.2", "Size between 0.5 and 2, e.g. /lz mascot size 1.2")) return end
 		self.opt.scale = math.max(0.5, math.min(2, v))
@@ -674,7 +674,7 @@ mod:Command({ "maskottchen", "mascot" }, function(self, rest)
 		self.opt.lock = true
 	elseif cmd == "entsperren" or cmd == "unlock" then
 		self.opt.lock = false
-	elseif cmd == "zurücksetzen" or cmd == "zuruecksetzen" or cmd == "reset" then
+	elseif cmd:match("^zur") or cmd == "reset" then
 		self.opt.pos, self.opt.scale = nil, 1
 		self:Place()
 	elseif cmd == "sag" or cmd == "say" then
