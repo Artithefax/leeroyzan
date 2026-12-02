@@ -3,6 +3,13 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.12.4
+
+### Leeroylink 0.13.3: a tidier Guards menu, and *Show all* works
+- **Submenus open next to the menu** instead of covering its arrows – each level sits cleanly to the right of the one before (or to the left at the screen edge).
+- Thin **dividers** set *Show all on the world map* apart from the NPCs and *Hide the dots* apart from the groups.
+- **Show all on the world map** did nothing when the trainers were not on the map you were looking at (cities like Ironforge or Stormwind on a continent map, or another zone). The dots now also show on the zone and continent maps above a city; if none would be visible, the map turns to the nearest one and opens if it was closed. The chat says how many were marked; the dots are a little larger.
+
 ## 2.12.3
 
 ### No more doubled characters in sessions and statistics

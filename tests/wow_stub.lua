@@ -119,6 +119,11 @@ function Frame:SetPoint(...)
 	if not pts then pts = {}; rawset(self, "points", pts) end
 	pts[#pts + 1] = { ... }
 end
+function Frame:GetPoint(i)
+	local pts = rawget(self, "points")
+	local pt = pts and pts[i or 1]
+	if pt then return unpack(pt) end
+end
 function Frame:GetWidth() return 140 end
 function Frame:GetHeight() return 140 end
 function Frame:GetStringHeight() return 12 end
@@ -311,6 +316,7 @@ STUB.mapInfo = {
 }
 STUB.mapRects = { -- child -> on parent: x1, x2, y1, y2
 	[1414] = { 0.05, 0.40, 0.10, 0.90 }, [1415] = { 0.60, 0.95, 0.10, 0.90 },
+	[1453] = { 0.20, 0.35, 0.10, 0.30 },
 	[1433] = { 0.49, 0.57, 0.66, 0.72 }, [1429] = { 0.42, 0.50, 0.70, 0.79 }, [1411] = { 0.55, 0.65, 0.40, 0.55 },
 }
 STUB.mapCalls = 0

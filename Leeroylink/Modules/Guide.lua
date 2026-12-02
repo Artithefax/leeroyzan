@@ -128,12 +128,21 @@ function mod:Go(p, cat)
 	self:Print(string.format(T("Wegpunkt: %s (%s %.1f, %.1f)", "Waypoint: %s (%s %.1f, %.1f)"), p.n, mapName(p.m), p.x * 100, p.y * 100))
 end
 
-function mod:ShowAll(cat)
+function mod:ShowAll(cat, label)
 	local W = LZ.modules.Waypoints
-	if not (W and W.enabled) then return end
+	if not (W and W.enabled) then
+		self:Print(T("Das Modul „Wegpunkte“ ist aus – /lz modul Wegpunkte an.", "The \"Waypoints\" module is off – /lz module Waypoints on."))
+		return 0
+	end
 	local marks = {}
 	for _, p in ipairs(self:Places(cat)) do marks[#marks + 1] = { m = p.m, x = p.x, y = p.y, n = p.n, sub = p.sub } end
 	W:Marks(marks)
+	local near = self:Nearest(cat, 1)[1]
+	local shown = W:FocusMarks(near and near.m)
+	self:Print(string.format(T("%s: %d auf der Weltkarte markiert (%d auf dieser Karte) – ein Klick auf einen Punkt setzt den Wegpunkt, „Punkte ausblenden“ im Menü nimmt sie weg.",
+		"%s: %d marked on the world map (%d on this map) – click a dot to set the waypoint, \"Hide the dots\" in the menu removes them."),
+		label or cat, #marks, shown))
+	return shown
 end
 
 ----------------------------------------------------------------------
@@ -166,12 +175,14 @@ function mod:MenuTree()
 					local text = p.n .. (p.sub and ("  |cff808080" .. p.sub .. "|r") or "") .. (inZone and "" or ("  |cff808080" .. mapName(p.m) .. "|r"))
 					sub[#sub + 1] = { text = text, fn = function() mod:Go(p, cat) end }
 				end
-				sub[#sub + 1] = { text = T("Alle auf der Weltkarte zeigen", "Show all on the world map"), fn = function() mod:ShowAll(cat) end }
+				sub[#sub + 1] = { sep = true }
+				sub[#sub + 1] = { text = T("Alle auf der Weltkarte zeigen", "Show all on the world map"), fn = function() mod:ShowAll(cat, label) end }
 				kids[#kids + 1] = { text = label, children = sub }
 			end
 		end
 		if #kids > 0 then tree[#tree + 1] = { text = g[1], children = kids } end
 	end
+	tree[#tree + 1] = { sep = true }
 	tree[#tree + 1] = { text = T("Punkte ausblenden", "Hide the dots"), fn = function()
 		local W = LZ.modules.Waypoints
 		if W then W:Marks(nil) end
@@ -179,7 +190,31 @@ function mod:MenuTree()
 	return tree
 end
 
+-- The classic drop-down opens a submenu at the right edge of the row it came from, which lies
+-- inside its own list – so the submenu covers the arrows. This moves it next to the list.
 local dropdown
+local SUB_GAP = 2
+local function tidySubmenu(level)
+	level = tonumber(level)
+	if not level or level < 2 or not dropdown or _G.UIDROPDOWNMENU_OPEN_MENU ~= dropdown then return end
+	local list, parent = _G["DropDownList" .. level], _G["DropDownList" .. (level - 1)]
+	if not (list and parent and list.GetPoint) then return end
+	local point, rel, relPoint, _, y = list:GetPoint(1)
+	if type(rel) ~= "table" or type(relPoint) ~= "string" or not (rel.GetRight and parent.GetRight) then return end
+	local x
+	if relPoint:find("RIGHT") then
+		local pr, rr = parent:GetRight(), rel:GetRight()
+		if pr and rr then x = pr - rr + SUB_GAP end
+	else
+		local pl, rl = parent:GetLeft(), rel:GetLeft()
+		if pl and rl then x = pl - rl - SUB_GAP end
+	end
+	if not x then return end
+	list:ClearAllPoints()
+	list:SetPoint(point, rel, relPoint, x, y or 0)
+end
+mod.TidySubmenu = function(_, level) tidySubmenu(level) end
+
 function mod:OpenMenu(anchor)
 	local tree = self:MenuTree()
 	if not tree then
@@ -191,7 +226,9 @@ function mod:OpenMenu(anchor)
 	if MU and MU.CreateContextMenu then
 		local function fill(root, list)
 			for _, e in ipairs(list) do
-				if e.children then
+				if e.sep then
+					if root.CreateDivider then root:CreateDivider() end
+				elseif e.children then
 					local sub = root:CreateButton(e.text)
 					fill(sub, e.children)
 				else
@@ -210,20 +247,34 @@ function mod:OpenMenu(anchor)
 		for _, line in ipairs(self:TextMenu(tree)) do self:Print(line) end
 		return false
 	end
-	if not dropdown then dropdown = CreateFrame("Frame", "LeeroylinkGuideMenu", UIParent, "UIDropDownMenuTemplate") end
+	if not dropdown then
+		dropdown = CreateFrame("Frame", "LeeroylinkGuideMenu", UIParent, "UIDropDownMenuTemplate")
+		if _G.hooksecurefunc then
+			hooksecurefunc("ToggleDropDownMenu", function(level) LZ:Safe(tidySubmenu, level) end)
+		end
+	end
 	Init(dropdown, function(_, level, menuList)
 		local list = menuList or tree
 		if (level or 1) == 1 and not menuList then
 			Add({ text = P(mod.title), isTitle = true, notCheckable = true }, level)
 		end
 		for _, e in ipairs(list) do
-			local info = { text = e.text, notCheckable = true }
-			if e.children then
-				info.hasArrow, info.menuList = true, e.children
+			if e.sep then
+				if _G.UIDropDownMenu_AddSeparator then _G.UIDropDownMenu_AddSeparator(level) end
 			else
-				info.func = function() if _G.CloseDropDownMenus then _G.CloseDropDownMenus() end LZ:Safe(e.fn) end
+				local info = { text = e.text, notCheckable = true }
+				if e.children then
+					info.hasArrow, info.menuList = true, e.children
+				else
+					local fn = e.fn
+					-- run after the menu is closed (closing it in its own click handler can swallow the click)
+					info.func = function()
+						if _G.CloseDropDownMenus then _G.CloseDropDownMenus() end
+						if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0, function() LZ:Safe(fn) end) else LZ:Safe(fn) end
+					end
+				end
+				Add(info, level)
 			end
-			Add(info, level)
 		end
 	end, "MENU")
 	Toggle(1, nil, dropdown, anchor or "cursor", 0, 0)
@@ -234,7 +285,7 @@ end
 function mod:TextMenu(tree)
 	local out = {}
 	for _, g in ipairs(tree or {}) do
-		if g.children then
+		if g.children and not g.sep then
 			local names = {}
 			for _, k in ipairs(g.children) do names[#names + 1] = k.text end
 			out[#out + 1] = LZ.Color("ffd100", g.text) .. ": " .. table.concat(names, ", ")

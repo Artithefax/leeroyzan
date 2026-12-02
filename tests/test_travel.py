@@ -156,6 +156,25 @@ class TravelTests(unittest.TestCase):
         g.ShowAll(g, "service:inn")
         self.run_lua("STUB.worldMap = 1429; WorldMapFrame:Hide(); WorldMapFrame:Show()")
         self.assertEqual(self.way.shownMarks, 1, "the inn of Elwynn as a dot")
+        # „Alle zeigen“: Stadt (Sturmwind) auf dem Kontinent – über die Elternkarten
+        self.run_lua("STUB.worldMap = 1415")
+        self.assertEqual(g.ShowAll(g, "prof:tailoring", "Schneiderei"), 1, "Lawrence in Stormwind on Eastern Kingdoms")
+        self.assertEqual(self.g.STUB.worldMap, 1415, "the map stays")
+        self.assertIn("Schneiderei: 1 auf der Weltkarte markiert", self.chat())
+        # auf einer Karte ohne Punkte: die Karte springt zum nächsten
+        self.run_lua("STUB.worldMap = 1411")
+        self.assertEqual(g.ShowAll(g, "prof:tailoring", "Schneiderei"), 1)
+        self.assertEqual(self.g.STUB.worldMap, 1453)
+        # Untermenü neben der Liste statt über den Pfeilen
+        self.run_lua("""
+            local l1, l2, btn = CreateFrame("Frame", "DropDownList1"), CreateFrame("Frame", "DropDownList2"), CreateFrame("Button")
+            l1.GetRight = function() return 215 end
+            btn.GetRight = function() return 200 end
+            UIDROPDOWNMENU_OPEN_MENU = LeeroylinkGuideMenu
+            l2:SetPoint("TOPLEFT", btn, "TOPRIGHT", 0, 14)
+            ToggleDropDownMenu(2, nil, nil)""")
+        pt = self.lua.eval("{ DropDownList2:GetPoint(1) }")
+        self.assertEqual((pt[3], pt[4], pt[5]), ("TOPRIGHT", 17, 14))
         self.assertIn("Berufslehrer", g.Report(g))
 
     def test_saved_variables_for_leeroyzan(self):

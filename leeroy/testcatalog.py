@@ -510,11 +510,15 @@ CASES = [
        ("Wachposten im Spiel", "Weltkarte öffnen → Helm-Knopf links an der Karte → Berufslehrer → Eintrag wählen; "
         "Karte groß machen; außerdem /lz wache schneider.",
         "Der Knopf hängt links am Kartenrand, bei großer Karte unten links in der Karte, nie dahinter. Das Menü zeigt "
-        "die nächsten Orte; ein Klick setzt Pin und Pfeil; „Alle auf der Weltkarte zeigen“ setzt Punkte."),
+        "die nächsten Orte; Untermenüs gehen sauber rechts daneben auf, ohne die Pfeile zu verdecken; ein Klick setzt "
+        "Pin und Pfeil; „Alle auf der Weltkarte zeigen“ setzt Punkte – auch auf der Kontinentkarte, sonst springt die "
+        "Karte zum nächsten, und der Chat nennt die Anzahl."),
        ("Guards in the game", "Open the world map → helmet button on the map's left edge → Profession trainers → pick an "
         "entry; maximise the map; also /lz guard tailor.",
         "The button hangs on the map's left edge, with the big map bottom left inside it, never behind it. The menu "
-        "shows the nearest places; a click sets pin and arrow; Show all on the world map sets dots.")),
+        "shows the nearest places; submenus open cleanly beside it without covering the arrows; a click sets pin and "
+        "arrow; Show all on the world map sets dots – on the continent map too, else the map turns to the nearest, "
+        "and the chat names the count.")),
     _c("travel-06", "travel", "game",
        ("Wegpunkte in Städten und Instanzen", "Einen Wegpunkt in einer Hauptstadt setzen; eine Instanz betreten.",
         "In der Stadt passt die Lage; in der Instanz sagt der Pfeil „keine Richtung hier“ statt falsch zu zeigen."),
