@@ -3,6 +3,12 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.12.3
+
+### No more doubled characters in sessions and statistics
+- A session recorded on a second PC before its first sync could carry the placeholder realm (*Name-Forever* – WoW Forever hides the realm from addons). After syncing, the character showed up twice, e.g. in the forecast. Leeroyzan now assigns such sessions to the character's real realm by itself whenever that realm is unambiguous – from Leeroylink's characters and sessions and from the archived sessions – and renames the file on every PC.
+- Sessions that arrive from another PC are sorted in right after the sync.
+
 ## 2.12.2
 
 ### Leeroylink 0.13.2: the Guards button has its own place

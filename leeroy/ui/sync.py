@@ -322,6 +322,8 @@ class SyncMixin:
                     getattr(self, fn)()
                 except (AttributeError, tk.TclError):
                     pass
+        if any(p.startswith("lz/sessions/") for p, _ in res["pulled"] + res["merged"]):
+            self._sess_sig = None                    # Sitzungen von einem anderen PC: gleich neu einlesen und zuordnen
         if res["config"] or res["lz_changed"] or res["wtf_changed"]:
             self.data_changed()
             self.schedule_link_write()

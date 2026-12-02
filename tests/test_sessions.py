@@ -236,6 +236,33 @@ class ImportTests(unittest.TestCase):
         again = lz.import_link_sessions(root, "_forever_")
         self.assertEqual(again["renamed"], 0)
 
+    def test_placeholder_from_another_pc(self):
+        """Eine Sitzung kommt per Sync von einem zweiten PC, auf dem Leeroylink den Realm noch nicht kannte
+        („Name-Forever“) und sich die Umbenennung nicht gemerkt hat: Leeroyzan ordnet sie selbst zu – aber nur,
+        wenn der Realm eindeutig ist."""
+        root = str(self.wow)
+        lz.import_link_sessions(root, "_forever_")
+        s = lz.load_sessions("_forever_")[0]
+        real = s["char"]
+        name = real.split("-")[0]
+        other = {k: v for k, v in s.items() if not k.startswith("_")}
+        other.update({"char": f"{name}-Forever", "realm": "Forever", "id": f"{name}-Forever:{s['start'] + 9000}",
+                      "start": s["start"] + 9000, "saved": s["saved"] + 9000})
+        lz.save_session("_forever_", other)
+        self.assertEqual({x["char"] for x in lz.load_sessions("_forever_")}, {real, f"{name}-Forever"})
+        r = lz.import_link_sessions(root, "_forever_")
+        self.assertEqual(r["renamed"], 1)
+        stored = lz.load_sessions("_forever_")
+        self.assertEqual([x["char"] for x in stored], [real, real], "one character, not two")
+        self.assertTrue(all(name + "-Forever" not in Path(x["_file"]).name for x in stored))
+        # zweideutig: derselbe Name auf zwei Realms – dann bleibt es, wie es ist
+        lz.save_session("_forever_", {**other, "id": f"{name}-Forever:1", "start": s["start"] + 20000})
+        lz.save_session("_forever_", {**other, "char": f"{name}-Anderswo", "realm": "Anderswo", "id": "x:2",
+                                      "start": s["start"] + 30000})
+        r = lz.import_link_sessions(root, "_forever_")
+        self.assertEqual(r["renamed"], 0)
+        self.assertIn(f"{name}-Forever", {x["char"] for x in lz.load_sessions("_forever_")})
+
     def test_report_texts(self):
         lz.import_link_sessions(str(self.wow), "_forever_")
         s = lz.load_sessions("_forever_")[0]
