@@ -10,6 +10,7 @@ import tkinter as tk
 import tkinter.font as tkfont
 
 from ..i18n import tr
+from ..races import races_report
 from ..config import log, save_config
 from ..wow import running_wow
 from ..files import disabled_dir, open_in_explorer
@@ -205,7 +206,9 @@ class SessionsPage:
             return None
 
     def _sess_show(self):
-        if not self.sessions_all:
+        if self.sess_view == "races":
+            parts = races_report(getattr(self, "link_state", {}).get("races", {}))
+        elif not self.sessions_all:
             parts = [(tr("Noch keine Sitzungen") + "\n", "title"),
                      ("\n" + tr("So funktioniert es") + "\n", "head"),
                      (tr("Leeroylink zeichnet im Spiel jede Sitzung auf: Spielzeit, Erfahrung, Gold, Quests, Beute, "
@@ -530,7 +533,7 @@ class SessionsPage:
         self.import_sessions()
 
     # --- Sitzungen: Diagramme, Auswertung, Discord ---------------------------------------------- #
-    SESS_VIEWS = [("report", "Bericht"), ("charts", "Diagramme"), ("analysis", "Auswertung")]
+    SESS_VIEWS = [("report", "Bericht"), ("charts", "Diagramme"), ("analysis", "Auswertung"), ("races", "Rennen")]
 
     def _sess_select_view(self, key: str):
         self.sess_view = key
