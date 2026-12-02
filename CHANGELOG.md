@@ -3,6 +3,18 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.13.1
+
+### Leeroylink 0.14.1: the mascot comes alive
+- **No frame any more:** the figure stands freely on the screen, the numbers float beside it in shadowed text (a dark veil behind them can be switched on). Lines no longer run into each other; the width follows the text.
+- **It moves:** it sways a little, turns to the mouse, waves when you log in, cheers and glows on a level up, bows or exclaims when a quest is done, and now and then does something by itself. The speech bubble pops in and fades out.
+- **More figures (30):** in groups – leaders (Magni, Anduin, Bolvar, Jaina, Tyrande, Mekkatorque, Thrall, Cairne, Vol'jin, Sylvanas, Rexxar), villains (Hogger, VanCleef, Baron Rivendare, Nefarius, Kazzak, Ragnaros, Onyxia, Hakkar, Kel'Thuzad), classics (Mankrik, Gazlowe, a gnome tinkerer, a murloc, Mr. Bigglesworth), critters (chicken, sheep, rabbit, squirrel, toad) – plus your own character, a different one each login, or any NPC ID.
+- **Choose what it shows:** every number on its own (level, XP to go, quest XP, rested, XP/h, time to level, enemies to level, session, race).
+- **Look:** normal, compact, large, or the figure only (numbers in the tooltip); figure left or right; portrait or whole figure.
+- **Size:** 60–200 % in the menu, or Ctrl + mouse wheel over the figure.
+- **Showing and hiding:** numbers only on mouse-over, hide in combat (on by default), in dungeons and raids, in groups, at max level; opacity 40–100 %. It fades out and in instead of popping.
+- Everything in the right-click menu; submenus open cleanly next to it. *Chatty* gives a tip now and then.
+
 ## 2.13.0
 
 ### Leeroylink 0.14: a mascot with your leveling numbers

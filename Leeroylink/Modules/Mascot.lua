@@ -1,63 +1,137 @@
--- Mascot: a small companion on the screen – a figure from the game (Magni, Thrall, Hogger, a murloc …)
--- shown as the game's own 3D model – with the leveling numbers next to it and a speech bubble when
--- something happens: experience to the next level, experience of finished quests that still wait at
--- the quest giver, rested experience, experience per hour, time to the next level, the session's play
--- time and the place in a level race (Race.lua). Everything the experience bar addons show, without a bar.
+-- Mascot: a companion on the screen – a figure from the game (Magni, Thrall, Hogger, Ragnaros, a murloc,
+-- a chicken …) shown as the game's own 3D model – with the leveling numbers floating next to it and a speech
+-- bubble when something happens: experience to the next level, experience of finished quests that still
+-- wait at the quest giver, rested experience, experience per hour, time to the next level, enemies to go,
+-- the session's play time and the place in a level race (Race.lua). Everything the experience bar addons
+-- show, without a bar and without a frame. It moves: it sways, turns to the mouse, waves, cheers, talks.
 local ADDON, LZ = ...
 local T, P = LZ.T, LZ.P
+
+local LINES = {
+	{ key = "lLevel", label = { "Stufe und Prozent", "Level and percent" } },
+	{ key = "lNeed", label = { "EP bis zur nächsten Stufe", "XP to the next level" } },
+	{ key = "lQuest", label = { "Offene Quest-EP", "Pending quest XP" } },
+	{ key = "lRested", label = { "Erholte EP", "Rested XP" } },
+	{ key = "lRate", label = { "EP pro Stunde", "XP per hour" } },
+	{ key = "lEta", label = { "Zeit bis zur nächsten Stufe", "Time to the next level" } },
+	{ key = "lKills", label = { "Gegner bis zur nächsten Stufe", "Enemies to the next level" } },
+	{ key = "lSession", label = { "Sitzungszeit", "Session time" } },
+	{ key = "lRace", label = { "Platz im Levelrennen", "Place in the level race" } },
+}
+
+local options = {
+	{ key = "window", label = { "Maskottchen zeigen", "Show the mascot" } },
+	{ key = "bubbles", label = { "Sprechblasen bei Ereignissen", "Speech bubbles when something happens" } },
+	{ key = "chatty", label = { "Gesprächig (ab und zu ein Tipp)", "Chatty (a tip now and then)" } },
+	{ key = "anim", label = { "Bewegt sich (wippt, winkt, jubelt)", "Moves (sways, waves, cheers)" } },
+	{ key = "follow", label = { "Dreht sich zur Maus", "Turns to the mouse" } },
+	{ key = "backdrop", label = { "Dunkler Schleier hinter den Werten", "Dark veil behind the numbers" } },
+	{ key = "hover", label = { "Werte nur beim Drüberfahren zeigen", "Show the numbers only on mouse-over" } },
+	{ key = "hideCombat", label = { "Im Kampf ausblenden", "Hide in combat" } },
+	{ key = "hideInstance", label = { "In Dungeons und Schlachtzügen ausblenden", "Hide in dungeons and raids" } },
+	{ key = "hideGroup", label = { "In Gruppen ausblenden", "Hide in groups" } },
+	{ key = "maxLevel", label = { "Auch auf Höchststufe zeigen", "Show at max level too" } },
+	{ key = "lock", label = { "Festsetzen (nicht verschiebbar)", "Lock in place" } },
+	{ key = "hideBlizzard", label = { "Blizzards EP-Leiste ausblenden", "Hide Blizzard's experience bar" } },
+}
+for _, l in ipairs(LINES) do
+	options[#options + 1] = { key = l.key, label = { "Zeile: " .. l.label[1], "Line: " .. l.label[2] } }
+end
 
 local mod = LZ:NewModule("Mascot", {
 	title = { "Maskottchen", "Mascot" },
 	desc = {
-		"Eine Figur aus dem Spiel (Magni, Thrall, Hogger, ein Murloc … oder dein Charakter) mit deinen Levelwerten: EP bis zur nächsten Stufe, offene Quest-EP, erholte EP, EP pro Stunde, Zeit bis zum Level, Sitzungszeit und dein Platz im Levelrennen. Bei Ereignissen spricht sie eine Sprechblase. Rechtsklick: Figur und Einstellungen, /lz maskottchen.",
-		"A figure from the game (Magni, Thrall, Hogger, a murloc … or your character) with your leveling numbers: XP to the next level, pending quest XP, rested XP, XP per hour, time to level, session time and your place in the level race. It speaks a bubble when something happens. Right-click: figure and settings, /lz mascot.",
+		"Eine Figur aus dem Spiel (Magni, Thrall, Hogger, Ragnaros, ein Murloc, ein Huhn … oder dein Charakter) mit deinen Levelwerten daneben – ohne Leiste, ohne Rahmen: Stufe, EP bis zur nächsten Stufe, offene Quest-EP, erholte EP, EP pro Stunde, Zeit und Gegner bis zum Level, Sitzungszeit, Platz im Levelrennen. Sie bewegt sich und spricht bei Ereignissen. Rechtsklick: Figur, Anzeigen, Größe, Ein- und Ausblenden. Strg+Mausrad: Größe. /lz maskottchen",
+		"A figure from the game (Magni, Thrall, Hogger, Ragnaros, a murloc, a chicken … or your character) with your leveling numbers beside it – no bar, no frame: level, XP to the next level, pending quest XP, rested XP, XP per hour, time and enemies to level, session time, place in the level race. It moves and speaks when something happens. Right-click: figure, numbers, size, showing and hiding. Ctrl+mouse wheel: size. /lz mascot",
 	},
 	defaults = {
-		window = true, bubbles = true, lock = false, maxLevel = false, hideBlizzard = false,
-		lQuest = true, lRested = true, lRate = true, lEta = true, lSession = true, lRace = true,
-		figure = "auto", scale = 1,
+		window = true, bubbles = true, chatty = false, anim = true, follow = true, backdrop = false, hover = false,
+		hideCombat = true, hideInstance = false, hideGroup = false, maxLevel = false, lock = false, hideBlizzard = false,
+		lLevel = true, lNeed = true, lQuest = true, lRested = true, lRate = true, lEta = true, lKills = false,
+		lSession = true, lRace = true,
+		figure = "auto", scale = 1, alpha = 1, style = "normal", side = "left", view = "portrait",
 	},
-	options = {
-		{ key = "window", label = { "Maskottchen mit Werten zeigen", "Show the mascot with the numbers" } },
-		{ key = "bubbles", label = { "Sprechblasen bei Ereignissen", "Speech bubbles when something happens" } },
-		{ key = "lock", label = { "Festsetzen (nicht verschiebbar)", "Lock in place" } },
-		{ key = "maxLevel", label = { "Auch auf Höchststufe zeigen", "Show at max level too" } },
-		{ key = "hideBlizzard", label = { "Blizzards EP-Leiste ausblenden", "Hide Blizzard's experience bar" } },
-		{ key = "lQuest", label = { "Zeile: offene Quest-EP", "Line: pending quest XP" } },
-		{ key = "lRested", label = { "Zeile: erholte EP", "Line: rested XP" } },
-		{ key = "lRate", label = { "Zeile: EP pro Stunde", "Line: XP per hour" } },
-		{ key = "lEta", label = { "Zeile: Zeit bis zum Level", "Line: time to level" } },
-		{ key = "lSession", label = { "Zeile: Sitzungszeit", "Line: session time" } },
-		{ key = "lRace", label = { "Zeile: Levelrennen", "Line: level race" } },
-	},
+	options = options,
 })
+mod.LINES = LINES
 
 -- Figures: NPCs of the game, shown with PlayerModel:SetCreature. A model the client does not know
--- (an NPC from a later expansion) falls back to your own character.
+-- (an NPC from a later expansion) falls back to your own character. zoom: portrait zoom (big creatures
+-- need less), cam: camera distance for the whole figure.
+mod.GROUPS = {
+	{ key = "leader", name = { "Anführer", "Leaders" } },
+	{ key = "villain", name = { "Bösewichte", "Villains" } },
+	{ key = "classic", name = { "Klassiker", "Classics" } },
+	{ key = "critter", name = { "Tiere", "Critters" } },
+}
 mod.FIGURES = {
 	{ key = "auto", name = { "Passend zur Fraktion", "Matching your faction" } },
-	{ key = "magni", npc = 2784, name = { "Magni Bronzebart", "Magni Bronzebeard" }, voice = "dwarf" },
-	{ key = "thrall", npc = 4949, name = { "Thrall", "Thrall" }, voice = "orc" },
-	{ key = "cairne", npc = 3057, name = { "Cairne Bluthuf", "Cairne Bloodhoof" }, voice = "tauren" },
-	{ key = "hogger", npc = 448, name = { "Hogger", "Hogger" }, voice = "gnoll" },
-	{ key = "murloc", npc = 46, name = { "Murloc", "Murloc" }, voice = "murloc" },
-	{ key = "gazlowe", npc = 3391, name = { "Gazlowe", "Gazlowe" }, voice = "goblin" },
-	{ key = "gnome", npc = 7944, name = { "Gnomischer Tüftler", "Gnome tinkerer" }, voice = "gnome" },
-	{ key = "mankrik", npc = 3432, name = { "Mankrik", "Mankrik" }, voice = "mankrik" },
+	{ key = "random", name = { "Bei jedem Login eine andere", "A different one each login" } },
 	{ key = "me", unit = "player", name = { "Dein Charakter", "Your character" } },
+	-- leaders
+	{ key = "magni", group = "leader", npc = 2784, name = { "Magni Bronzebart", "Magni Bronzebeard" }, voice = "dwarf" },
+	{ key = "anduin", group = "leader", npc = 1747, name = { "König Anduin Wrynn", "King Anduin Wrynn" }, voice = "noble" },
+	{ key = "bolvar", group = "leader", npc = 1748, name = { "Hochlord Bolvar Fordragon", "Highlord Bolvar Fordragon" }, voice = "noble" },
+	{ key = "jaina", group = "leader", npc = 4968, name = { "Jaina Prachtmeer", "Jaina Proudmoore" }, voice = "mage" },
+	{ key = "tyrande", group = "leader", npc = 7999, name = { "Tyrande Wisperwind", "Tyrande Whisperwind" }, voice = "elf" },
+	{ key = "mekkatorque", group = "leader", npc = 7937, name = { "Hochtüftler Mekkatorque", "High Tinker Mekkatorque" }, voice = "gnome" },
+	{ key = "thrall", group = "leader", npc = 4949, name = { "Thrall", "Thrall" }, voice = "orc" },
+	{ key = "cairne", group = "leader", npc = 3057, name = { "Cairne Bluthuf", "Cairne Bloodhoof" }, voice = "tauren" },
+	{ key = "voljin", group = "leader", npc = 10540, name = { "Vol'jin", "Vol'jin" }, voice = "troll" },
+	{ key = "sylvanas", group = "leader", npc = 10181, name = { "Lady Sylvanas Windläufer", "Lady Sylvanas Windrunner" }, voice = "undead" },
+	{ key = "rexxar", group = "leader", npc = 10182, name = { "Rexxar", "Rexxar" }, voice = "orc" },
+	-- villains
+	{ key = "hogger", group = "villain", npc = 448, name = { "Hogger", "Hogger" }, voice = "gnoll" },
+	{ key = "vancleef", group = "villain", npc = 639, name = { "Edwin van Cleef", "Edwin VanCleef" }, voice = "rogue" },
+	{ key = "rivendare", group = "villain", npc = 10440, name = { "Baron Totenschwur", "Baron Rivendare" }, voice = "undead" },
+	{ key = "nefarius", group = "villain", npc = 10162, name = { "Lord Victor Nefarius", "Lord Victor Nefarius" }, voice = "dragon" },
+	{ key = "kazzak", group = "villain", npc = 12397, name = { "Lord Kazzak", "Lord Kazzak" }, voice = "demon", zoom = 0.25, cam = 1.6 },
+	{ key = "ragnaros", group = "villain", npc = 11502, name = { "Ragnaros", "Ragnaros" }, voice = "fire", zoom = 0.2, cam = 2 },
+	{ key = "onyxia", group = "villain", npc = 10184, name = { "Onyxia", "Onyxia" }, voice = "dragon", zoom = 0.15, cam = 2 },
+	{ key = "hakkar", group = "villain", npc = 14834, name = { "Hakkar", "Hakkar" }, voice = "troll", zoom = 0.2, cam = 1.8 },
+	{ key = "kelthuzad", group = "villain", npc = 15990, name = { "Kel'Thuzad", "Kel'Thuzad" }, voice = "undead", zoom = 0.3, cam = 1.4 },
+	-- classics
+	{ key = "mankrik", group = "classic", npc = 3432, name = { "Mankrik", "Mankrik" }, voice = "mankrik" },
+	{ key = "gazlowe", group = "classic", npc = 3391, name = { "Gazlowe", "Gazlowe" }, voice = "goblin" },
+	{ key = "gnome", group = "classic", npc = 7944, name = { "Gnomischer Tüftler", "Gnome tinkerer" }, voice = "gnome" },
+	{ key = "murloc", group = "classic", npc = 46, name = { "Murloc", "Murloc" }, voice = "murloc" },
+	{ key = "bigglesworth", group = "classic", npc = 16998, name = { "Mr. Bigglesworth", "Mr. Bigglesworth" }, voice = "cat" },
+	-- critters
+	{ key = "chicken", group = "critter", npc = 620, name = { "Huhn", "Chicken" }, voice = "chicken" },
+	{ key = "sheep", group = "critter", npc = 1933, name = { "Schaf", "Sheep" }, voice = "sheep" },
+	{ key = "rabbit", group = "critter", npc = 721, name = { "Kaninchen", "Rabbit" }, voice = "critter" },
+	{ key = "squirrel", group = "critter", npc = 1412, name = { "Eichhörnchen", "Squirrel" }, voice = "critter" },
+	{ key = "toad", group = "critter", npc = 1420, name = { "Kröte", "Toad" }, voice = "toad" },
 }
 
 -- a word of their own in front of some lines (written for Leeroylink, not quotes)
 local VOICE = {
 	dwarf = { "Bei meinem Bart!", "By my beard!" },
+	noble = { "Für die Allianz!", "For the Alliance!" },
+	mage = { "Interessant.", "Interesting." },
+	elf = { "Elune sei mit dir.", "Elune be with you." },
 	orc = { "Hah!", "Hah!" },
 	tauren = { "Ruhig, junger Freund.", "Easy, young one." },
+	troll = { "Hey, Mann!", "Hey, mon!" },
+	undead = { "Hmpf.", "Hmph." },
 	gnoll = { "Grrr!", "Grrr!" },
+	rogue = { "Psst!", "Psst!" },
+	dragon = { "Sterblicher!", "Mortal!" },
+	demon = { "Schwach!", "Weak!" },
+	fire = { "Brennt!", "Burn!" },
 	murloc = { "Mrglglgl!", "Mrglglgl!" },
 	goblin = { "Zeit ist Geld!", "Time is money!" },
 	gnome = { "Faszinierend!", "Fascinating!" },
 	mankrik = { "Hast du sie gesehen?", "Have you seen her?" },
+	cat = { "Miau.", "Meow." },
+	chicken = { "Gack!", "Cluck!" },
+	sheep = { "Mäh!", "Baa!" },
+	critter = { "*schnupper*", "*sniff*" },
+	toad = { "Quak.", "Croak." },
 }
+
+-- animations of the model (the game's own)
+local ANIM = { stand = 0, talk = 60, exclaim = 64, question = 65, bow = 66, wave = 67, cheer = 68, dance = 69, laugh = 70 }
 
 local RATE_MIN = 300          -- seconds of play before an XP/h is shown
 
@@ -69,10 +143,19 @@ local function call(f, ...) if type(f) == "function" then return pass(pcall(f, .
 local function G(name) return _G[name] end
 local function num(v) return type(v) == "number" and v or tonumber(v) or 0 end
 
+local randomPick
 function mod:Figure(key)
 	key = key or self.opt.figure
 	if type(key) == "number" or (type(key) == "string" and key:match("^%d+$")) then
 		return { key = tostring(key), npc = tonumber(key), name = { "NPC " .. key, "NPC " .. key } }
+	end
+	if key == "random" then
+		if not randomPick then
+			local pool = {}
+			for _, f in ipairs(self.FIGURES) do if f.npc then pool[#pool + 1] = f end end
+			randomPick = pool[math.random(#pool)]
+		end
+		return randomPick
 	end
 	for _, f in ipairs(self.FIGURES) do
 		if f.key == key then
@@ -186,39 +269,50 @@ function mod:Stats()
 	return st
 end
 
-local function n(v) return LZ.Num and LZ.Num(math.floor(v + 0.5)) or tostring(math.floor(v + 0.5)) end
-local function pct(v) return string.format("%.1f %%", v) end
 
--- the lines of the window
+local function n(v) return LZ.Num and LZ.Num(math.floor(v + 0.5)) or tostring(math.floor(v + 0.5)) end
+local function pct(v)
+	local s = string.format("%.1f %%", v)
+	return LZ.lang == "de" and (s:gsub("%.", ",")) or s
+end
+local function dur(sec)
+	if (sec or 0) < 60 then return T("gerade begonnen", "just started") end
+	return LZ.Duration(sec)
+end
+
+-- the lines next to the figure: { text, color }
 function mod:Lines(st)
 	st = st or self:Stats()
 	local o, out = self.opt, {}
+	local function add(key, text, color) if o[key] then out[#out + 1] = { text = text, color = color, key = key } end end
 	if st.atMax then
-		out[#out + 1] = string.format(T("Stufe %d – Höchststufe", "Level %d – max level"), st.level)
+		add("lLevel", string.format(T("Stufe %d · Höchststufe", "Level %d · max level"), st.level))
 	else
-		out[#out + 1] = string.format(T("Stufe %d: %s  ·  noch %s EP", "Level %d: %s  ·  %s XP to go"), st.level, pct(st.pct), n(st.need))
-		if o.lQuest and st.questN > 0 then
-			out[#out + 1] = LZ.Color("ffd100", string.format(T("Quests fertig: %d  ·  +%s EP (%s)%s", "Quests done: %d  ·  +%s XP (%s)%s"),
-				st.questN, n(st.questXP), pct(st.questPct), st.questUnknown > 0 and " +?" or ""))
+		add("lLevel", string.format(T("Stufe %d · %s", "Level %d · %s"), st.level, pct(st.pct)), "ffffff")
+		add("lNeed", string.format(T("noch %s EP", "%s XP to go"), n(st.need)), "d8d8d8")
+		if st.questN > 0 then
+			add("lQuest", string.format(T("+%s EP aus %d Quests%s", "+%s XP from %d quests%s"),
+				n(st.questXP), st.questN, st.questUnknown > 0 and " +?" or ""), "ffd100")
 		end
-		if o.lRested and st.rested > 0 then
-			out[#out + 1] = LZ.Color("4da6ff", string.format(T("Erholt: +%s EP (%s)", "Rested: +%s XP (%s)"), n(st.rested), pct(st.restedPct)))
+		if st.rested > 0 then add("lRested", string.format(T("+%s erholt (%s)", "+%s rested (%s)"), n(st.rested), pct(st.restedPct)), "6fb6ff") end
+		if st.rate > 0 then
+			add("lRate", string.format(T("%s EP/h", "%s XP/h"), n(st.rate)), "d8d8d8")
+		else
+			add("lRate", T("EP/h ab 5 Min.", "XP/h after 5 min"), "8a8a8a")
 		end
-		if o.lRate then
-			out[#out + 1] = st.rate > 0 and string.format(T("%s EP/h", "%s XP/h"), n(st.rate))
-				or LZ.Color("808080", T("EP/h nach 5 Min. Spielzeit", "XP/h after 5 min of play"))
+		if st.eta then
+			local line = string.format(T("Level in ~%s", "Level in ~%s"), LZ.Duration(st.eta))
+			if st.questXP > 0 and st.etaQuests then line = line .. string.format(T(" (mit Quests %s)", " (with quests %s)"), LZ.Duration(st.etaQuests)) end
+			add("lEta", line, "d8d8d8")
 		end
-		if o.lEta and st.eta then
-			local line = string.format(T("Nächste Stufe in ~%s", "Next level in ~%s"), LZ.Duration(st.eta))
-			if st.questXP > 0 and st.etaQuests then line = line .. string.format(T(" (mit Quests ~%s)", " (with quests ~%s)"), LZ.Duration(st.etaQuests)) end
-			out[#out + 1] = line
-		end
+		if st.kills then add("lKills", string.format(T("~%d Gegner bis Stufe %d", "~%d enemies to level %d"), st.kills, st.level + 1), "d8d8d8") end
 	end
-	if o.lSession then out[#out + 1] = string.format(T("Sitzung: %s", "Session: %s"), LZ.Duration(st.played)) end
-	if o.lRace and st.race then
+	add("lSession", string.format(T("Sitzung: %s", "Session: %s"), dur(st.played)), "a0a0a0")
+	if st.race then
 		local r = st.race
-		out[#out + 1] = LZ.Color("ff9933", string.format(T("%s: Platz %d von %d", "%s: place %d of %d"), r.name, r.place, r.of))
+		add("lRace", string.format(T("%s: Platz %d/%d", "%s: place %d/%d"), r.name, r.place, r.of), "ff9933")
 	end
+	for _, l in ipairs(out) do l.colored = l.color and LZ.Color(l.color, l.text) or l.text end
 	return out
 end
 
@@ -235,7 +329,7 @@ end
 -- what the mascot says when clicked: the most useful number right now
 function mod:Remark(st)
 	st = st or self:Stats()
-	if st.atMax then return string.format(T("Höchststufe! Seit %s unterwegs.", "Max level! Out here for %s."), LZ.Duration(st.played)) end
+	if st.atMax then return string.format(T("Höchststufe! Seit %s unterwegs.", "Max level! Out here for %s."), dur(st.played)) end
 	if st.questsLevel then return T("Gib deine fertigen Quests ab – das reicht schon für die nächste Stufe!", "Turn in your finished quests – that is enough for the next level!") end
 	if st.questN > 0 then return string.format(T("%d Quests warten beim Questgeber: +%s EP.", "%d quests wait at the quest giver: +%s XP."), st.questN, n(st.questXP)) end
 	if st.kills and st.kills < 200 then return string.format(T("Noch etwa %d Gegner bis Stufe %d.", "About %d more enemies to level %d."), st.kills, st.level + 1) end
@@ -243,27 +337,38 @@ function mod:Remark(st)
 	return string.format(T("Noch %s EP bis Stufe %d.", "%s XP to level %d."), n(st.need), st.level + 1)
 end
 
+local TIPS = {
+	{ "Strg + Mausrad über mir ändert meine Größe.", "Ctrl + mouse wheel over me changes my size." },
+	{ "Rechtsklick auf mich: andere Figur, andere Werte, ausblenden im Kampf …", "Right-click me: another figure, other numbers, hide in combat …" },
+	{ "Fertige Quests erst abgeben, wenn die Erholung aufgebraucht ist? Erholung gilt nur für Gegner, nicht für Quests.", "Rested XP only counts for enemies, not for quests." },
+	{ "/lz rennen – wer ist zuerst auf der nächsten Stufe?", "/lz race – who reaches the next level first?" },
+	{ "Ein Klick auf mich und ich sage dir, was gerade am meisten bringt.", "Click me and I tell you what helps most right now." },
+}
+
 ----------------------------------------------------------------------
--- The window
+-- The figure on the screen: no frame – the model, the numbers in shadowed text, a bubble
 ----------------------------------------------------------------------
-local frame, model, bubble, lines = nil, nil, nil, {}
+local root, model, textBox, veil, nameFS, bubble, glow
+local rows = {}
+local MAX_ROWS = #LINES
+local STYLE = {
+	normal = { model = 96, h = 118, font = "GameFontHighlightSmall", name = "GameFontNormal", row = 13 },
+	compact = { model = 70, h = 86, font = "GameFontHighlightSmall", name = "GameFontNormalSmall", row = 12 },
+	figure = { model = 110, h = 132, font = "GameFontHighlightSmall", name = "GameFontNormal", row = 13 },
+	big = { model = 130, h = 156, font = "GameFontHighlight", name = "GameFontNormalLarge", row = 16 },
+}
 local BACKDROP_TEMPLATE = _G.BackdropTemplateMixin and "BackdropTemplate" or nil
-local TIP_BACKDROP = {
+local BUBBLE_BACKDROP = {
 	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
 	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-	tile = true, tileSize = 16, edgeSize = 14,
-	insets = { left = 4, right = 4, top = 4, bottom = 4 },
+	tile = true, tileSize = 16, edgeSize = 12,
+	insets = { left = 3, right = 3, top = 3, bottom = 3 },
 }
-local MAX_LINES, W, MODEL_W = 7, 250, 78
-local modelTries = 0
 
-local function backdrop(f, a)
-	if f.SetBackdrop then
-		f:SetBackdrop(TIP_BACKDROP)
-		if f.SetBackdropColor then f:SetBackdropColor(0.05, 0.05, 0.08, a or 0.85) end
-		if f.SetBackdropBorderColor then f:SetBackdropBorderColor(0.75, 0.6, 0.25, 1) end
-	end
-end
+-- what moves: target alphas, rotation, tweened numbers, the current animation
+local anim = { alpha = 0, textAlpha = 1, t = 0, rot = 0, animUntil = 0, nextIdle = 0, bubbleT = 0, glowUntil = 0 }
+
+local function style() return STYLE[mod.opt.style] or STYLE.normal end
 
 local function modelLoaded()
 	if not model then return false end
@@ -271,186 +376,345 @@ local function modelLoaded()
 	return id ~= nil and id ~= 0 and id ~= ""
 end
 
+function mod:Play(name, secs)
+	if not model then return end
+	local id = ANIM[name] or name
+	call(model.SetAnimation, model, id)
+	anim.current = id
+	anim.animUntil = GetTime() + (secs or 2.5)
+end
+
+local function camera(fig)
+	local full = mod.opt.view == "full"
+	call(model.SetPortraitZoom, model, full and 0 or (fig.zoom or 0.55))
+	call(model.SetCamDistanceScale, model, full and (fig.cam or 1.1) or 1)
+end
+
 function mod:ApplyFigure()
 	if not model then return end
 	local fig = self:Figure()
 	self.shownFigure = fig
+	self.modelFallback = nil
 	call(model.ClearModel, model)
-	if fig.unit then
-		call(model.SetUnit, model, fig.unit)
-	else
-		call(model.SetCreature, model, fig.npc)
-	end
-	call(model.SetPortraitZoom, model, 0.55)
-	call(model.SetRotation, model, 0.35)
-	if frame and frame.name then frame.name:SetText(P(fig.name)) end
+	if fig.unit then call(model.SetUnit, model, fig.unit) else call(model.SetCreature, model, fig.npc) end
+	camera(fig)
+	if nameFS then nameFS:SetText(P(fig.name)) end
 	-- the client may need a moment for a creature it has not seen; after that: your own character
-	modelTries = 0
+	local tries = 0
 	local function check()
 		if not model or self.shownFigure ~= fig or fig.unit then return end
-		if modelLoaded() then self.modelFallback = nil return end
-		modelTries = modelTries + 1
-		if modelTries < 5 then
+		if modelLoaded() then camera(fig) return end
+		tries = tries + 1
+		if tries < 5 then
 			call(model.SetCreature, model, fig.npc)
 			LZ.After(1, function() LZ:Safe(check) end)
 		else
 			self.modelFallback = true
 			call(model.SetUnit, model, "player")
+			camera({})
 		end
 	end
 	if not fig.unit then LZ.After(1, function() LZ:Safe(check) end) end
 end
 
-local function talk(on)
-	if not model then return end
-	call(model.SetAnimation, model, on and 60 or 0)   -- 60 = talk
+local function shadow(fs)
+	if fs.SetShadowOffset then fs:SetShadowOffset(1, -1) end
+	if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 1) end
 end
 
 local function buildBubble()
-	bubble = CreateFrame("Frame", nil, frame, BACKDROP_TEMPLATE)
-	backdrop(bubble, 0.95)
-	if bubble.SetBackdropColor then bubble:SetBackdropColor(1, 0.97, 0.88, 0.97) end
-	bubble:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 6, 4)
-	bubble:SetWidth(W - 12)
+	bubble = CreateFrame("Frame", nil, root, BACKDROP_TEMPLATE)
+	if bubble.SetBackdrop then
+		bubble:SetBackdrop(BUBBLE_BACKDROP)
+		if bubble.SetBackdropColor then bubble:SetBackdropColor(1, 0.97, 0.88, 0.96) end
+		if bubble.SetBackdropBorderColor then bubble:SetBackdropBorderColor(0.55, 0.45, 0.3, 1) end
+	end
 	bubble:SetFrameStrata("MEDIUM")
+	bubble:SetWidth(210)
 	local text = bubble:CreateFontString(nil, "OVERLAY", "GameFontBlackSmall")
-	if not text.SetText then text = bubble:CreateFontString(nil, "OVERLAY") end
-	text:SetPoint("TOPLEFT", 10, -9)
-	text:SetPoint("TOPRIGHT", -10, -9)
+	text:SetPoint("TOPLEFT", 10, -8)
+	text:SetPoint("TOPRIGHT", -10, -8)
 	text:SetJustifyH("LEFT")
 	if text.SetTextColor then text:SetTextColor(0.15, 0.1, 0.05) end
 	bubble.text = text
-	local tail = bubble:CreateTexture(nil, "OVERLAY")
-	tail:SetSize(16, 16)
-	tail:SetPoint("TOPLEFT", bubble, "BOTTOMLEFT", 28, 4)
+	local tail = bubble:CreateTexture(nil, "ARTWORK")
+	tail:SetSize(12, 12)
 	tail:SetTexture("Interface\\Tooltips\\UI-Tooltip-Background")
-	if tail.SetVertexColor then tail:SetVertexColor(1, 0.97, 0.88, 0.97) end
+	if tail.SetVertexColor then tail:SetVertexColor(1, 0.97, 0.88, 0.96) end
 	if tail.SetRotation then pcall(tail.SetRotation, tail, math.pi / 4) end
 	bubble.tail = tail
 	bubble:EnableMouse(true)
-	bubble:SetScript("OnMouseUp", function(b) b:Hide(); talk(false) end)
+	bubble:SetScript("OnMouseUp", function() mod:Hush() end)
 	bubble:Hide()
 end
 
 local function build()
-	if frame then return frame end
-	frame = CreateFrame("Button", "LeeroylinkMascot", UIParent, BACKDROP_TEMPLATE)
-	frame:SetSize(W, 100)
-	backdrop(frame)
-	frame:SetFrameStrata("MEDIUM")
-	frame:SetClampedToScreen(true)
-	frame:SetMovable(true)
-	frame:EnableMouse(true)
-	frame:RegisterForDrag("LeftButton")
-	frame:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	frame:SetScript("OnDragStart", function(f) if not mod.opt.lock then f:StartMoving() end end)
-	frame:SetScript("OnDragStop", function(f)
+	if root then return root end
+	root = CreateFrame("Button", "LeeroylinkMascot", UIParent)
+	root:SetSize(260, 118)
+	root:SetFrameStrata("MEDIUM")
+	root:SetClampedToScreen(true)
+	root:SetMovable(true)
+	root:EnableMouse(true)
+	root:RegisterForDrag("LeftButton")
+	root:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	if root.EnableMouseWheel then root:EnableMouseWheel(true) end
+	root:SetScript("OnDragStart", function(f) if not mod.opt.lock then f:StartMoving() end end)
+	root:SetScript("OnDragStop", function(f)
 		f:StopMovingOrSizing()
 		local point, _, rel, x, y = f:GetPoint(1)
 		mod.opt.pos = { point, rel, x, y }
 	end)
-	frame:SetScript("OnClick", function(_, btn)
-		if btn == "RightButton" then LZ:Safe(mod.OpenMenu, mod, frame)
-		else LZ:Safe(mod.Say, mod, mod:Remark(), true) end
+	root:SetScript("OnClick", function(_, btn)
+		if btn == "RightButton" then LZ:Safe(mod.OpenMenu, mod, root)
+		else LZ:Safe(mod.Say, mod, mod:Remark(), true, "talk") end
 	end)
-	frame:SetScript("OnEnter", function(f)
+	root:SetScript("OnMouseWheel", function(_, delta)
+		if call(G("IsControlKeyDown")) then mod:SetScale((tonumber(mod.opt.scale) or 1) + delta * 0.1) end
+	end)
+	root:SetScript("OnEnter", function(f)
+		anim.hover = true
 		local tip = _G.GameTooltip
 		if not tip then return end
 		tip:SetOwner(f, "ANCHOR_TOP")
-		tip:AddLine(P(mod.title), 1, 0.82, 0)
-		local st = mod:Stats()
+		tip:AddLine(P(mod:Figure().name), 1, 0.82, 0)
+		local st = mod.last or mod:Stats()
+		if mod.opt.hover or mod.opt.style == "figure" then
+			for _, l in ipairs(mod:Lines(st)) do tip:AddLine(l.colored) end
+		end
 		for _, t in ipairs(st.questTitles or {}) do tip:AddLine("- " .. t, 0.8, 0.8, 0.8) end
-		tip:AddLine(T("Klick: was gibt's? · Rechtsklick: Figur und Einstellungen · Ziehen: verschieben",
-			"Click: what's up? · Right-click: figure and settings · Drag: move"), 0.6, 0.6, 0.6, true)
+		tip:AddLine(T("Klick: was gibt's? · Rechtsklick: Einstellungen · Strg+Mausrad: Größe · Ziehen: verschieben",
+			"Click: what's up? · Right-click: settings · Ctrl+wheel: size · Drag: move"), 0.6, 0.6, 0.6, true)
 		tip:Show()
 	end)
-	frame:SetScript("OnLeave", function() if _G.GameTooltip then GameTooltip:Hide() end end)
+	root:SetScript("OnLeave", function()
+		anim.hover = false
+		if _G.GameTooltip then GameTooltip:Hide() end
+	end)
 
-	model = CreateFrame("PlayerModel", nil, frame)
-	model:SetSize(MODEL_W, 92)
-	model:SetPoint("BOTTOMLEFT", 4, 4)
+	glow = root:CreateTexture(nil, "BACKGROUND")
+	glow:SetTexture("Interface\\Cooldown\\star4")
+	if glow.SetBlendMode then glow:SetBlendMode("ADD") end
+	glow:SetAlpha(0)
 
-	local name = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	name:SetPoint("TOPLEFT", MODEL_W + 8, -8)
-	name:SetPoint("TOPRIGHT", -8, -8)
-	name:SetJustifyH("LEFT")
-	frame.name = name
-	for i = 1, MAX_LINES do
-		local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		fs:SetPoint("TOPLEFT", MODEL_W + 8, -8 - 16 - (i - 1) * 13)
-		fs:SetPoint("RIGHT", -8, 0)
-		fs:SetJustifyH("LEFT")
-		lines[i] = fs
+	model = CreateFrame("PlayerModel", nil, root)
+	glow:SetPoint("CENTER", model, "CENTER", 0, 0)
+
+	textBox = CreateFrame("Frame", nil, root)
+	veil = textBox:CreateTexture(nil, "BACKGROUND")
+	veil:SetAllPoints()
+	veil:SetTexture("Interface\\Buttons\\WHITE8X8")
+	if veil.SetVertexColor then veil:SetVertexColor(0, 0, 0, 0.45) end
+	nameFS = textBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	shadow(nameFS)
+	for i = 1, MAX_ROWS do
+		local fs = textBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		shadow(fs)
+		if fs.SetWordWrap then fs:SetWordWrap(false) end
+		rows[i] = fs
 	end
 	buildBubble()
+	root:SetScript("OnUpdate", function(_, elapsed) mod:Animate(elapsed) end)
+	mod:Layout()
 	mod:Place()
 	mod:ApplyFigure()
-	return frame
+	return root
+end
+
+-- puts model, name, rows and bubble in place for the style and side chosen
+function mod:Layout(list)
+	if not root then return end
+	local s = style()
+	local right = self.opt.side == "right"
+	local onlyFigure = self.opt.style == "figure"
+	model:ClearAllPoints()
+	model:SetSize(s.model, s.h)
+	model:SetPoint(right and "BOTTOMRIGHT" or "BOTTOMLEFT", root, right and "BOTTOMRIGHT" or "BOTTOMLEFT", 0, 0)
+	glow:SetSize(s.model * 1.6, s.model * 1.6)
+	local fontName = _G[s.font] and s.font or "GameFontHighlightSmall"
+	nameFS:SetFontObject(_G[s.name] or _G.GameFontNormal)
+	nameFS:ClearAllPoints()
+	nameFS:SetPoint(right and "TOPRIGHT" or "TOPLEFT", textBox, right and "TOPRIGHT" or "TOPLEFT", right and -6 or 6, -4)
+	nameFS:SetJustifyH(right and "RIGHT" or "LEFT")
+	local widest = nameFS.GetStringWidth and (nameFS:GetStringWidth() or 0) or 0
+	list = list or {}
+	for i = 1, MAX_ROWS do
+		local fs = rows[i]
+		fs:SetFontObject(_G[fontName])
+		fs:ClearAllPoints()
+		fs:SetPoint(right and "TOPRIGHT" or "TOPLEFT", textBox, right and "TOPRIGHT" or "TOPLEFT", right and -6 or 6, -6 - s.row - (i - 1) * s.row)
+		fs:SetJustifyH(right and "RIGHT" or "LEFT")
+		if list[i] then
+			fs:SetText(list[i].colored)
+			fs:Show()
+			local w = fs.GetStringWidth and (fs:GetStringWidth() or 0) or 0
+			if w > widest then widest = w end
+		else
+			fs:SetText("")
+			fs:Hide()
+		end
+	end
+	local textW = math.max(110, math.min(320, widest + 14))
+	local textH = 10 + s.row * (#list + 1)
+	textBox:ClearAllPoints()
+	textBox:SetSize(textW, textH)
+	textBox:SetPoint(right and "BOTTOMRIGHT" or "BOTTOMLEFT", model, right and "BOTTOMLEFT" or "BOTTOMRIGHT", right and 2 or -2, math.max(4, (s.h - textH) / 2))
+	if onlyFigure then textBox:Hide() else textBox:Show() end
+	veil:SetShown(self.opt.backdrop and true or false)
+	root:SetSize(s.model + (onlyFigure and 0 or textW), math.max(s.h, textH))
+	bubble:ClearAllPoints()
+	bubble:SetPoint(right and "BOTTOMRIGHT" or "BOTTOMLEFT", model, right and "TOPRIGHT" or "TOPLEFT", right and 10 or -10, -10)
+	bubble.tail:ClearAllPoints()
+	bubble.tail:SetPoint("TOP", bubble, right and "BOTTOMRIGHT" or "BOTTOMLEFT", right and -(s.model / 2 + 10) or (s.model / 2 + 10), 6)
 end
 
 function mod:Place()
-	if not frame then return end
-	frame:ClearAllPoints()
+	if not root then return end
+	root:ClearAllPoints()
 	local pos = self.opt.pos
 	if type(pos) == "table" and pos[1] then
-		frame:SetPoint(pos[1], UIParent, pos[2] or pos[1], pos[3] or 0, pos[4] or 0)
+		root:SetPoint(pos[1], UIParent, pos[2] or pos[1], pos[3] or 0, pos[4] or 0)
 	else
-		frame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -260, 160)
+		root:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -280, 150)
 	end
-	local sc = tonumber(self.opt.scale) or 1
-	call(frame.SetScale, frame, math.max(0.5, math.min(2, sc)))
+	call(root.SetScale, root, math.max(0.5, math.min(2, tonumber(self.opt.scale) or 1)))
 end
 
-function mod:ShouldShow(st)
-	if not (self.enabled and self.opt.window) then return false end
-	if st.atMax and not self.opt.maxLevel then return false end
-	return true
+function mod:SetScale(v)
+	self.opt.scale = math.floor(math.max(0.5, math.min(2, v)) * 10 + 0.5) / 10
+	self:Place()
+	return self.opt.scale
 end
+
+-- why it is hidden right now (nil = it shows)
+function mod:HiddenBy(st)
+	if not (self.enabled and self.opt.window) then return "off" end
+	if st.atMax and not self.opt.maxLevel then return "max" end
+	if self.opt.hideCombat and (call(G("InCombatLockdown")) or call(G("UnitAffectingCombat"), "player")) then return "combat" end
+	if self.opt.hideInstance then
+		local inside, kind = call(G("IsInInstance"))
+		if inside and (kind == "party" or kind == "raid") then return "instance" end
+	end
+	if self.opt.hideGroup and (call(G("IsInGroup")) or call(G("IsInRaid"))) then return "group" end
+	return nil
+end
+
+function mod:ShouldShow(st) return self:HiddenBy(st or self.last or self:Stats()) == nil end
 
 function mod:Refresh()
 	local st = self:Stats()
 	self.last = st
-	if not self:ShouldShow(st) then
-		if frame then frame:Hide() end
+	self.hiddenBy = self:HiddenBy(st)
+	if self.hiddenBy then
+		if root and root:IsShown() then anim.target = 0 end   -- fades out, then hides
+		self:UpdateBlizzardBar()
 		return
 	end
 	build()
-	local list = self:Lines(st)
-	for i = 1, MAX_LINES do
-		lines[i]:SetText(list[i] or "")
-		if list[i] then lines[i]:Show() else lines[i]:Hide() end
-	end
-	frame:SetHeight(math.max(100, 30 + #list * 13))
-	frame:Show()
+	self.rows = self:Lines(st)
+	self:Layout(self.rows)
+	if not root:IsShown() then anim.alpha = 0 end
+	anim.target = tonumber(self.opt.alpha) or 1
+	root:Show()
 	self:UpdateBlizzardBar()
+end
+
+-- every frame: fading, the numbers on mouse-over, swaying and turning, idle animations, the bubble
+function mod:Animate(elapsed)
+	elapsed = math.min(elapsed or 0, 0.1)
+	anim.t = anim.t + elapsed
+	local now = GetTime()
+	-- fade the whole figure
+	local target = anim.target or 1
+	if anim.alpha ~= target then
+		local step = elapsed * 3
+		anim.alpha = anim.alpha < target and math.min(target, anim.alpha + step) or math.max(target, anim.alpha - step)
+		root:SetAlpha(anim.alpha)
+		if anim.alpha <= 0 and target <= 0 then root:Hide() return end
+	end
+	-- numbers only on mouse-over
+	local tt = (not self.opt.hover or anim.hover) and 1 or 0
+	if anim.textAlpha ~= tt then
+		anim.textAlpha = tt > anim.textAlpha and math.min(1, anim.textAlpha + elapsed * 4) or math.max(0, anim.textAlpha - elapsed * 2)
+		textBox:SetAlpha(anim.textAlpha)
+	end
+	-- turn to the mouse, else sway a little
+	local rot = 0.35
+	if self.opt.follow and anim.hover then
+		local scale = (root.GetEffectiveScale and root:GetEffectiveScale()) or 1
+		local cx = call(G("GetCursorPosition"))
+		local mx = model.GetCenter and model:GetCenter()
+		if cx and mx then rot = math.max(-1.1, math.min(1.1, (cx / scale - mx) / 120)) end
+	elseif self.opt.anim then
+		rot = 0.35 + math.sin(anim.t * 0.7) * 0.18
+	end
+	anim.rot = anim.rot + (rot - anim.rot) * math.min(1, elapsed * 4)
+	call(model.SetRotation, model, anim.rot)
+	-- animations: back to standing; now and then something by itself
+	if anim.current and anim.current ~= 0 and now >= anim.animUntil then
+		call(model.SetAnimation, model, 0)
+		anim.current = 0
+	end
+	if self.opt.anim and now >= anim.nextIdle then
+		if anim.nextIdle > 0 and (anim.current or 0) == 0 and not (bubble and bubble:IsShown()) then
+			local pick = ({ "talk", "laugh", "bow", "question", "exclaim" })[math.random(5)]
+			self:Play(pick, 2.5)
+		end
+		anim.nextIdle = now + 35 + math.random() * 45
+	end
+	-- level-up glow
+	if anim.glowUntil > now then
+		anim.glowOn = true
+		glow:SetAlpha(0.4 + 0.4 * math.sin(anim.t * 8))
+	elseif anim.glowOn then
+		anim.glowOn = nil
+		glow:SetAlpha(0)
+	end
+	-- bubble: pops in, stays, fades out
+	if bubble:IsShown() then
+		anim.bubbleT = anim.bubbleT + elapsed
+		local a = math.min(1, anim.bubbleT * 6)
+		if anim.bubbleOut and now >= anim.bubbleOut then a = math.max(0, 1 - (now - anim.bubbleOut) * 3) end
+		bubble:SetAlpha(a)
+		call(bubble.SetScale, bubble, 0.85 + 0.15 * math.min(1, anim.bubbleT * 6))
+		if a <= 0 and anim.bubbleOut and now > anim.bubbleOut then bubble:Hide() end
+	end
 end
 
 ----------------------------------------------------------------------
 -- Speech bubble
 ----------------------------------------------------------------------
-local hideAt
-function mod:Say(text, force)
+function mod:Hush()
+	if bubble then bubble:Hide() end
+	if model then call(model.SetAnimation, model, 0); anim.current = 0 end
+end
+
+-- text; force: also when bubbles are off; gesture: an animation name
+function mod:Say(text, force, gesture)
 	if not text or text == "" then return false end
 	if not force and not self.opt.bubbles then return false end
 	self.lastSaid = text
 	local st = self.last or self:Stats()
-	if not self:ShouldShow(st) then
+	if self:HiddenBy(st) then
 		if force then self:Print(text) end
 		return false
 	end
 	build()
-	frame:Show()
+	if not root:IsShown() then self:Refresh() end
 	local voice = self:Voice()
 	local shown = (voice and math.random(3) == 1) and (voice .. " " .. text) or text
 	bubble.text:SetText(shown)
-	bubble:SetHeight((bubble.text:GetStringHeight() or 12) + 20)
+	bubble:SetHeight((bubble.text:GetStringHeight() or 12) + 18)
+	anim.bubbleT, anim.bubbleOut = 0, GetTime() + math.max(5, math.min(12, #shown / 12))
+	bubble:SetAlpha(0)
 	bubble:Show()
-	talk(true)
-	hideAt = GetTime() + math.max(5, math.min(12, #shown / 12))
-	LZ.After(hideAt - GetTime() + 0.05, function()
-		if bubble and hideAt and GetTime() >= hideAt then bubble:Hide(); talk(false) end
-	end)
+	self:Play(gesture or "talk", 2.5)
 	return true
+end
+
+function mod:Celebrate()
+	anim.glowUntil = GetTime() + 2
+	self:Play("cheer", 3)
 end
 
 ----------------------------------------------------------------------
@@ -477,63 +741,105 @@ end
 ----------------------------------------------------------------------
 -- Menu (right-click)
 ----------------------------------------------------------------------
-local dropdown
 function mod:MenuTree()
-	local figs = {}
-	for _, f in ipairs(self.FIGURES) do
+	local o = self.opt
+	local function refresh() mod:Refresh() end
+	local function check(key, label, after)
+		return { text = P(label), checked = o[key] and true or false, isOn = function() return mod.opt[key] and true or false end, keep = true,
+			fn = function() mod.opt[key] = not mod.opt[key]; LZ:Safe(after or refresh) end }
+	end
+	local function radio(key, value, label, after)
+		return { text = P(label), radio = true, checked = o[key] == value, isOn = function() return mod.opt[key] == value end,
+			fn = function() mod.opt[key] = value; LZ:Safe(after or refresh) end }
+	end
+	local function figure(f)
 		local key = f.key
-		figs[#figs + 1] = { text = P(f.name), checked = self.opt.figure == key, fn = function() mod:SetFigure(key) end }
+		return { text = P(f.name), radio = true, checked = o.figure == key, isOn = function() return mod.opt.figure == key end,
+			fn = function() mod:SetFigure(key) end }
 	end
-	local function toggle(key, label)
-		return { text = P(label), checked = self.opt[key] and true or false, fn = function() mod.opt[key] = not mod.opt[key]; mod:Refresh() end }
+	local figs = {}
+	for _, f in ipairs(self.FIGURES) do if not f.group then figs[#figs + 1] = figure(f) end end
+	figs[#figs + 1] = { sep = true }
+	for _, g in ipairs(self.GROUPS) do
+		local kids = {}
+		for _, f in ipairs(self.FIGURES) do if f.group == g.key then kids[#kids + 1] = figure(f) end end
+		figs[#figs + 1] = { text = P(g.name), children = kids }
 	end
+	local lines = {}
+	for _, l in ipairs(LINES) do lines[#lines + 1] = check(l.key, l.label) end
+	local sizes = {}
+	for _, v in ipairs({ 0.6, 0.8, 1, 1.2, 1.5, 2 }) do
+		sizes[#sizes + 1] = radio("scale", v, { string.format("%d %%", v * 100), string.format("%d %%", v * 100) }, function() mod:Place() end)
+	end
+	local alphas = {}
+	for _, v in ipairs({ 1, 0.8, 0.6, 0.4 }) do
+		alphas[#alphas + 1] = radio("alpha", v, { string.format("%d %%", v * 100), string.format("%d %%", v * 100) })
+	end
+	local function relook() mod:ApplyFigure(); mod:Refresh() end
 	local tree = {
 		{ text = T("Figur", "Figure"), children = figs },
-		toggle("bubbles", { "Sprechblasen", "Speech bubbles" }),
-		toggle("lock", { "Festsetzen", "Lock" }),
-		toggle("maxLevel", { "Auch auf Höchststufe", "At max level too" }),
+		{ text = T("Werte", "Numbers"), children = lines },
+		{ text = T("Darstellung", "Look"), children = {
+			radio("style", "normal", { "Normal", "Normal" }),
+			radio("style", "compact", { "Kompakt", "Compact" }),
+			radio("style", "big", { "Groß", "Large" }),
+			radio("style", "figure", { "Nur die Figur (Werte im Tooltip)", "Figure only (numbers in the tooltip)" }),
+			{ sep = true },
+			radio("side", "left", { "Figur links", "Figure on the left" }),
+			radio("side", "right", { "Figur rechts", "Figure on the right" }),
+			{ sep = true },
+			radio("view", "portrait", { "Porträt", "Portrait" }, relook),
+			radio("view", "full", { "Ganze Figur", "Whole figure" }, relook),
+			{ sep = true },
+			check("backdrop", { "Dunkler Schleier hinter den Werten", "Dark veil behind the numbers" }),
+		} },
+		{ text = T("Größe", "Size"), children = sizes },
+		{ text = T("Ein- und Ausblenden", "Show and hide"), children = {
+			check("hover", { "Werte nur beim Drüberfahren", "Numbers only on mouse-over" }),
+			check("hideCombat", { "Im Kampf ausblenden", "Hide in combat" }),
+			check("hideInstance", { "In Dungeons und Schlachtzügen ausblenden", "Hide in dungeons and raids" }),
+			check("hideGroup", { "In Gruppen ausblenden", "Hide in groups" }),
+			check("maxLevel", { "Auch auf Höchststufe zeigen", "Show at max level too" }),
+			{ sep = true },
+			{ text = T("Deckkraft", "Opacity"), children = alphas },
+		} },
+		{ text = T("Bewegung und Sprache", "Motion and speech"), children = {
+			check("anim", { "Bewegt sich (wippt, winkt, jubelt)", "Moves (sways, waves, cheers)" }),
+			check("follow", { "Dreht sich zur Maus", "Turns to the mouse" }),
+			check("bubbles", { "Sprechblasen bei Ereignissen", "Speech bubbles when something happens" }),
+			check("chatty", { "Gesprächig (ab und zu ein Tipp)", "Chatty (a tip now and then)" }),
+		} },
+		{ sep = true },
 	}
 	local R = LZ.modules.Race
 	if R and R.enabled and R.ShowWindow then
 		tree[#tree + 1] = { text = T("Levelrennen …", "Level races …"), fn = function() R:ShowWindow() end }
 	end
-	tree[#tree + 1] = { text = T("Ausblenden (/lz maskottchen)", "Hide (/lz mascot)"), fn = function() mod.opt.window = false; mod:Refresh() end }
+	tree[#tree + 1] = check("lock", { "Festsetzen", "Lock" })
+	tree[#tree + 1] = { text = T("Position und Größe zurücksetzen", "Reset position and size"), fn = function()
+		mod.opt.pos, mod.opt.scale = nil, 1
+		mod:Place()
+	end }
+	tree[#tree + 1] = { text = T("Ausblenden (/lz maskottchen holt es zurück)", "Hide (/lz mascot brings it back)"), fn = function()
+		mod.opt.window = false
+		mod:Refresh()
+	end }
 	return tree
 end
 
 function mod:OpenMenu(anchor)
-	local tree = self:MenuTree()
-	local Init, Add, Toggle = G("UIDropDownMenu_Initialize"), G("UIDropDownMenu_AddButton"), G("ToggleDropDownMenu")
-	if not (Init and Add and Toggle) then
-		self:Print(T("Figur: /lz maskottchen figur <Name>; Liste: /lz maskottchen figuren", "Figure: /lz mascot figure <name>; list: /lz mascot figures"))
-		return false
-	end
-	if not dropdown then dropdown = CreateFrame("Frame", "LeeroylinkMascotMenu", UIParent, "UIDropDownMenuTemplate") end
-	Init(dropdown, function(_, level, menuList)
-		if (level or 1) == 1 and not menuList then Add({ text = P(mod.title), isTitle = true, notCheckable = true }, level) end
-		for _, e in ipairs(menuList or tree) do
-			local info = { text = e.text }
-			if e.children then
-				info.hasArrow, info.menuList, info.notCheckable = true, e.children, true
-			else
-				if e.checked == nil then info.notCheckable = true else info.checked = e.checked end
-				info.isNotRadio = true
-				local fn = e.fn
-				info.func = function() call(G("CloseDropDownMenus")); LZ:Safe(fn) end
-			end
-			Add(info, level)
-		end
-	end, "MENU")
-	Toggle(1, nil, dropdown, anchor or "cursor", 0, 0)
-	return true
+	if LZ.Skin.Menu("LeeroylinkMascotMenu", anchor, P(self.title), self:MenuTree()) then return true end
+	self:Print(T("Figur: /lz maskottchen figur <Name>; Liste: /lz maskottchen figuren", "Figure: /lz mascot figure <name>; list: /lz mascot figures"))
+	return false
 end
 
 function mod:SetFigure(key)
 	self.opt.figure = key
+	if key == "random" then randomPick = nil end
+	self.opt.window = true
 	self:ApplyFigure()
 	self:Refresh()
-	local fig = self:Figure()
-	self:Say(string.format(T("Ich bin jetzt %s.", "I'm %s now."), P(fig.name)), true)
+	self:Say(string.format(T("Ich bin jetzt %s.", "I'm %s now."), P(self:Figure().name)), true, "wave")
 end
 
 ----------------------------------------------------------------------
@@ -553,18 +859,19 @@ function mod:Notice()
 	local st = self:Stats()
 	if prev.level == nil then remember(st) return end
 	if st.level > prev.level then
-		self:Say(string.format(T("Stufe %d! Weiter so.", "Level %d! Keep it up."), st.level))
+		self:Celebrate()
+		self:Say(string.format(T("Stufe %d! Weiter so.", "Level %d! Keep it up."), st.level), false, "cheer")
 	elseif st.questN > prev.questN then
 		for _, t in ipairs(st.questTitles) do
 			if not prev.questTitles[t] then
-				self:Say(string.format(T("„%s“ ist fertig – zurück zum Questgeber!", "\"%s\" is done – back to the quest giver!"), t))
+				self:Say(string.format(T("„%s“ ist fertig – zurück zum Questgeber!", "\"%s\" is done – back to the quest giver!"), t), false, "exclaim")
 				break
 			end
 		end
 	end
 	if st.questsLevel and not said["q" .. st.level] then
 		said["q" .. st.level] = true
-		LZ.After(6, function() mod:Say(T("Deine fertigen Quests reichen für die nächste Stufe!", "Your finished quests are enough for the next level!")) end)
+		LZ.After(6, function() mod:Say(T("Deine fertigen Quests reichen für die nächste Stufe!", "Your finished quests are enough for the next level!"), false, "exclaim") end)
 	end
 	if prev.rested > 0 and st.rested == 0 and not st.atMax then
 		self:Say(T("Die Erholung ist aufgebraucht – ab jetzt gibt's normale EP.", "Rested XP is used up – normal XP from here on."))
@@ -576,6 +883,13 @@ function mod:Notice()
 	local hour = math.floor(st.played / 3600)
 	if hour > (prev.hour or 0) and hour > 0 then
 		self:Say(string.format(T("Schon %d Std. dabei – %s EP pro Stunde.", "%d h in – %s XP per hour."), hour, n(st.rate)))
+	end
+	if self.opt.chatty and GetTime() >= (self.nextTip or 0) then
+		if self.nextTip then
+			local tip = math.random(3) == 1 and P(TIPS[math.random(#TIPS)]) or self:Remark(st)
+			self:Say(tip)
+		end
+		self.nextTip = GetTime() + 480 + math.random(240)
 	end
 	remember(st)
 end
@@ -599,12 +913,12 @@ mod:Event("PLAYER_XP_UPDATE", function(_, _, unit)
 	own.xp, own.xpMax = cur, max
 	soon()
 end)
-mod:Event("PLAYER_LEVEL_UP", function() soon() end)
-mod:Event("QUEST_LOG_UPDATE", function() soon() end)
-mod:Event("UPDATE_EXHAUSTION", function() soon() end)
-mod:Event("PLAYER_UPDATE_RESTING", function() soon() end)
+for _, ev in ipairs({ "PLAYER_LEVEL_UP", "QUEST_LOG_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING",
+	"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do
+	mod:Event(ev, function() soon() end)
+end
 
-LZ.Listen("RaceNews", function(text) if mod.enabled then mod:Say(text) end end)
+LZ.Listen("RaceNews", function(text, gesture) if mod.enabled then mod:Say(text, false, gesture or "exclaim") end end)
 
 function mod:OnEnable()
 	own.xp, own.xpMax = num(call(G("UnitXP"), "player")), num(call(G("UnitXPMax"), "player"))
@@ -617,12 +931,12 @@ function mod:OnEnable()
 		local st = mod:Stats()
 		remember(st)
 		if st.atMax then return end
-		mod:Say(string.format(T("Willkommen zurück! Noch %s EP bis Stufe %d.", "Welcome back! %s XP to level %d."), n(st.need), st.level + 1))
+		mod:Say(string.format(T("Willkommen zurück! Noch %s EP bis Stufe %d.", "Welcome back! %s XP to level %d."), n(st.need), st.level + 1), false, "wave")
 	end)
 end
 
 function mod:OnDisable()
-	if frame then frame:Hide() end
+	if root then root:Hide() end
 	self:UpdateBlizzardBar()
 end
 
@@ -638,9 +952,10 @@ end
 function mod:Report()
 	local st = self:Stats()
 	local out = { LZ.Color("ffd100", P(self:Figure().name)) }
-	for _, l in ipairs(self:Lines(st)) do out[#out + 1] = l end
-	if st.kills and not st.atMax then out[#out + 1] = string.format(T("Etwa %d Gegner bis zur nächsten Stufe (nach den Quests)", "About %d enemies to the next level (after the quests)"), st.kills) end
+	for _, l in ipairs(self:Lines(st)) do out[#out + 1] = l.colored end
 	out[#out + 1] = ""
+	out[#out + 1] = T("Rechtsklick auf die Figur: Figur, Werte, Darstellung, Größe, Ein- und Ausblenden. Strg+Mausrad: Größe.",
+		"Right-click the figure: figure, numbers, look, size, show and hide. Ctrl+mouse wheel: size.")
 	out[#out + 1] = T("Befehle: /lz maskottchen [an|aus|figur <Name|NPC-ID>|figuren|größe <0.5–2>|sperren|entsperren|zurücksetzen]",
 		"Commands: /lz mascot [on|off|figure <name|NPC ID>|figures|size <0.5–2>|lock|unlock|reset]")
 	return table.concat(out, "\n")
@@ -662,14 +977,12 @@ mod:Command({ "maskottchen", "mascot" }, function(self, rest)
 	elseif cmd == "figur" or cmd == "figure" then
 		local key = self:FindFigure(arg)
 		if not key then self:Print(T("Unbekannte Figur – /lz maskottchen figuren", "Unknown figure – /lz mascot figures")) return end
-		self.opt.window = true
 		self:SetFigure(key)
 		return
 	elseif cmd:match("^gr") or cmd == "size" or cmd == "scale" then        -- größe; umlauts may not survive lower()
 		local v = tonumber(((arg or ""):gsub(",", ".")))
 		if not v then self:Print(T("Größe zwischen 0.5 und 2, z. B. /lz maskottchen größe 1.2", "Size between 0.5 and 2, e.g. /lz mascot size 1.2")) return end
-		self.opt.scale = math.max(0.5, math.min(2, v))
-		self:Place()
+		self:SetScale(v)
 	elseif cmd == "sperren" or cmd == "lock" then
 		self.opt.lock = true
 	elseif cmd == "entsperren" or cmd == "unlock" then
