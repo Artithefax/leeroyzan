@@ -42,6 +42,7 @@ WorldMapFrame.ScrollContainer = { Child = canvas }
 function WorldMapFrame:GetCanvas() return canvas end
 function WorldMapFrame:GetMapID() return STUB.worldMap end
 function WorldMapFrame:OnMapChanged() end
+function WorldMapFrame:SetMapID(id) STUB.worldMap = id; self:OnMapChanged() end
 STUB.canvas = canvas
 
 -- classic drop-down menu: remember what was added

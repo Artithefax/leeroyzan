@@ -3,6 +3,25 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.13.0
+
+### Leeroylink 0.14: a mascot with your leveling numbers
+- A **figure from the game** stands on the screen (bottom right, can be moved): Magni Bronzebeard or Thrall to match your faction, or Cairne, Hogger, a murloc, Gazlowe, a gnome tinkerer, Mankrik – or your own character. It is the game's own 3D model; a figure the client does not know falls back to your character, and `/lz mascot figure <NPC ID>` takes any NPC.
+- Next to it: **level and %**, XP to go, **pending quest XP** (finished quests not turned in yet, with %), **rested XP**, **XP per hour**, **time to the next level** (also with the quests turned in), **session time** and your **place in a level race**. Each line can be switched off.
+- **Speech bubbles** when something happens: welcome back, a quest is finished, your finished quests are enough for the next level, almost there, level up, rested XP used up, every hour played, someone overtook you. A click asks for the most useful number right now (e.g. *about 40 enemies to the next level*).
+- Right-click: figure, bubbles, lock, show at max level, level races. Options: hide Blizzard's experience bar, keep the mascot at max level. `/lz mascot [on|off|figure|figures|size|lock|unlock|reset]`.
+
+### Leeroylink 0.14: level races
+- **Create a race** – name, target level, deadline if you like – and send the **code** to friends; **guild mates find it** by themselves (*Ask guild*). Everyone counts from the moment they joined.
+- **Leaderboard** with level, progress, XP since joining, XP per hour, time played and who is playing right now; finishers first. The mascot tells you when you pass someone, when someone passes you, who finishes and who wins when the deadline is reached.
+- Runs over hidden addon messages – guild channel and whispers to members who are online, who pass on what they know of the others. No website, no account. `/lz race [new|join|guild|leave]` or the window.
+- **In Leeroyzan:** *Sessions → Races* shows every race with its leaderboard and statistics after you log out; syncing between PCs keeps the newest report of every runner.
+
+### Leeroylink 0.14: a tidier Guards menu, and *Show all* works
+- **Submenus open next to the menu** instead of covering its arrows – each level sits cleanly to the right of the one before (or to the left at the screen edge).
+- Thin **dividers** set *Show all on the world map* apart from the NPCs and *Hide the dots* apart from the groups.
+- **Show all on the world map** did nothing when the trainers were not on the map you were looking at (cities like Ironforge or Stormwind on a continent map, or another zone). The dots now also show on the zone and continent maps above a city; if none would be visible, the map turns to the nearest one and opens if it was closed. The chat says how many were marked; the dots are a little larger.
+
 ## 2.12.3
 
 ### No more doubled characters in sessions and statistics

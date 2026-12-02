@@ -284,6 +284,27 @@ CASES = [
         "Werte und Diagramm passen zu den Sitzungen."),
        ("Records, chart, forecast", "Look at several sessions: records, level chart, forecast to the next level.",
         "Numbers and chart match the sessions.")),
+    _c("sessions-07", "sessions", "game",
+       ("Maskottchen im Spiel", "Einloggen (nicht Höchststufe), eine Quest fertig machen, ein paar Gegner besiegen; "
+        "Rechtsklick auf das Maskottchen → Figur → Murloc; /lz maskottchen größe 1.3.",
+        "Unten rechts steht eine Figur aus dem Spiel mit Stufe/%, offenen Quest-EP, erholten EP, EP/h (nach 5 Min.), "
+        "Zeit bis zum Level und Sitzungszeit. Sprechblasen bei Begrüßung, fertiger Quest und Stufenaufstieg; die Figur "
+        "wechselt, die Größe passt sich an, die Position bleibt nach /reload."),
+       ("Mascot in the game", "Log in (not max level), finish a quest, defeat a few enemies; right-click the mascot → "
+        "Figure → Murloc; /lz mascot size 1.3.",
+        "Bottom right a figure from the game shows level/%, pending quest XP, rested XP, XP/h (after 5 min), time to "
+        "level and session time. Bubbles on greeting, finished quest and level up; the figure changes, the size "
+        "adapts, the position stays after /reload.")),
+    _c("sessions-08", "sessions", "game friend",
+       ("Levelrennen mit einem Freund", "/lz rennen → „Neues Rennen“ (Ziel ein paar Stufen höher); den Code an einen "
+        "Freund schicken, der „Beitreten“ wählt und ihn einfügt; beide spielen; danach ausloggen und in Leeroyzan "
+        "Sitzungen → Rennen öffnen.",
+        "Beide sehen beide Teilnehmer mit Stufe, EP seit dem Beitritt und EP/h; wer vorbeizieht, bekommt eine "
+        "Sprechblase. In der Gilde findet „Gilde fragen“ das Rennen ohne Code. Leeroyzan zeigt die Rangliste."),
+       ("Level race with a friend", "/lz race → \"New race\" (target a few levels up); send the code to a friend who "
+        "picks \"Join\" and pastes it; both play; then log out and open Sessions → Races in Leeroyzan.",
+        "Both see both runners with level, XP since joining and XP/h; whoever passes gets a bubble. In a guild, "
+        "\"Ask guild\" finds the race without a code. Leeroyzan shows the leaderboard.")),
     # ----- Discord ----------------------------------------------------------------------------- #
     _c("discord-01", "discord", "discord game",
        ("Bericht nach jeder Sitzung", "Webhook eintragen, Auftrag „Nach jeder Sitzung“ an; spielen und ausloggen.",
@@ -510,11 +531,15 @@ CASES = [
        ("Wachposten im Spiel", "Weltkarte öffnen → Helm-Knopf links an der Karte → Berufslehrer → Eintrag wählen; "
         "Karte groß machen; außerdem /lz wache schneider.",
         "Der Knopf hängt links am Kartenrand, bei großer Karte unten links in der Karte, nie dahinter. Das Menü zeigt "
-        "die nächsten Orte; ein Klick setzt Pin und Pfeil; „Alle auf der Weltkarte zeigen“ setzt Punkte."),
+        "die nächsten Orte; Untermenüs gehen sauber rechts daneben auf, ohne die Pfeile zu verdecken; ein Klick setzt "
+        "Pin und Pfeil; „Alle auf der Weltkarte zeigen“ setzt Punkte – auch auf der Kontinentkarte, sonst springt die "
+        "Karte zum nächsten, und der Chat nennt die Anzahl."),
        ("Guards in the game", "Open the world map → helmet button on the map's left edge → Profession trainers → pick an "
         "entry; maximise the map; also /lz guard tailor.",
         "The button hangs on the map's left edge, with the big map bottom left inside it, never behind it. The menu "
-        "shows the nearest places; a click sets pin and arrow; Show all on the world map sets dots.")),
+        "shows the nearest places; submenus open cleanly beside it without covering the arrows; a click sets pin and "
+        "arrow; Show all on the world map sets dots – on the continent map too, else the map turns to the nearest, "
+        "and the chat names the count.")),
     _c("travel-06", "travel", "game",
        ("Wegpunkte in Städten und Instanzen", "Einen Wegpunkt in einer Hauptstadt setzen; eine Instanz betreten.",
         "In der Stadt passt die Lage; in der Instanz sagt der Pfeil „keine Richtung hier“ statt falsch zu zeigen."),

@@ -28,6 +28,7 @@ from pathlib import Path
 
 from .config import config_dir, log
 from .lua import LINK_ADDON, LINK_DB, OLD_LINK_ADDON, LuaParseError, dump_lua_savedvariables, parse_lua_savedvariables
+from .races import merge_races
 from .syncstore import MissingObject, StoreError, sha256
 
 SYNC_FORMAT = 1
@@ -407,6 +408,9 @@ def merge_link_db(a: dict, b: dict, a_newer: bool) -> dict:
             top = copy.deepcopy(en if _num(en.get("t")) >= _num(eo.get("t")) else eo)
             top["hist"] = sorted(hist, key=lambda x: _num(x.get("t")))[-LINK_PRICE_HIST:]
             pn[item] = top
+    # Levelrennen: je Teilnehmer die neuere Meldung
+    if isinstance(go.get("races"), (dict, list)) and go.get("races"):
+        gn["races"] = merge_races(gn.get("races") if isinstance(gn.get("races"), (dict, list)) else {}, go["races"])
     # Namen, die ein Charakter früher hatte (Name-Forever -> Name-Realm)
     if isinstance(go.get("charAliases"), dict):
         aliases = copy.deepcopy(go["charAliases"])

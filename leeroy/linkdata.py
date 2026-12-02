@@ -7,6 +7,7 @@ from .i18n import tr
 from .wow import clean_wow_text
 from .curseforge import html_to_text
 from .lua import LINK_IMPORT, _LUA_NAME
+from .races import merge_races, norm_races
 from .sessions import _int, _list, _map, _num, _text
 from .linkaddon import installed_link_dir
 
@@ -240,7 +241,7 @@ def link_state_from_dbs(dbs: list[tuple[str, dict]]) -> dict:
           "memory": {"t": 0, "total": 0, "list": []}, "wishlist": [], "reports": {}, "chars": {}, "items": {},
           "interface": 0, "addonVersion": "", "writtenAt": 0, "importSeen": 0,
           "questRewards": {}, "zoneNames": {}, "factionNames": {}, "questGuide": {"on": True, "at": 0},
-          "mapIndex": {"at": 0, "lang": "", "maps": {}}, "selfcheck": {}, "linkPrices": {}}
+          "mapIndex": {"at": 0, "lang": "", "maps": {}}, "selfcheck": {}, "linkPrices": {}, "races": {}}
     seen_wish = set()
     for account, db in dbs:
         g = _map(db.get("global"))
@@ -318,6 +319,7 @@ def link_state_from_dbs(dbs: list[tuple[str, dict]]) -> dict:
         for iid, p in _norm_link_prices(g.get("prices")).items():
             if p[1] >= st["linkPrices"].get(iid, (0, -1))[1]:
                 st["linkPrices"][iid] = p
+        st["races"] = norm_races(merge_races(st["races"], norm_races(g.get("races"))))
         mi = _norm_map_index(g.get("mapIndex"))
         if mi["maps"] and mi["at"] >= st["mapIndex"]["at"]:
             st["mapIndex"] = mi

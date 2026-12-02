@@ -350,21 +350,37 @@ local function shownMap(wm)
 	end
 end
 
--- Where a waypoint lies on the map that is shown (0..1), or nil when it is not on it.
+local function rectOn(child, parent)
+	local ok, x1, x2, y1, y2 = pcall(_G.C_Map.GetMapRectOnMap, child, parent)
+	if ok and type(x1) == "number" and type(y2) == "number" and x2 > x1 and y2 > y1 then return x1, x2, y1, y2 end
+end
+
+-- Where a waypoint lies on the map that is shown (0..1), or nil when it is not on it. A city
+-- (Ironforge in Dun Morogh, say) is not always found on the continent at once, so the way goes
+-- up through the parent maps one by one.
 local function placeOn(shown, way)
 	if way.m == shown then return way.x, way.y end
 	local M = _G.C_Map
-	if shown and M and M.GetMapRectOnMap then
-		local ok, x1, x2, y1, y2 = pcall(M.GetMapRectOnMap, way.m, shown)
-		if ok and type(x1) == "number" and type(y2) == "number" and x2 > x1 and y2 > y1 then
-			return x1 + way.x * (x2 - x1), y1 + way.y * (y2 - y1)
-		end
+	if not (shown and M and M.GetMapRectOnMap) then return nil end
+	local x1, x2, y1, y2 = rectOn(way.m, shown)
+	if x1 then return x1 + way.x * (x2 - x1), y1 + way.y * (y2 - y1) end
+	if not M.GetMapInfo then return nil end
+	local m, x, y = way.m, way.x, way.y
+	for _ = 1, 6 do
+		local ok, info = pcall(M.GetMapInfo, m)
+		local parent = ok and type(info) == "table" and info.parentMapID
+		if not parent or parent == 0 then return nil end
+		x1, x2, y1, y2 = rectOn(m, parent)
+		if not x1 then return nil end
+		m, x, y = parent, x1 + x * (x2 - x1), y1 + y * (y2 - y1)
+		if m == shown then return x, y end
 	end
 end
+mod.PlaceOn = function(_, shown, way) return placeOn(shown, way) end
 
 local function makePin(c, big)
 	local p = CreateFrame("Button", nil, c)
-	p:SetSize(big and 20 or 12, big and 20 or 12)
+	p:SetSize(big and 20 or 14, big and 20 or 14)
 	local tex = p:CreateTexture(nil, "OVERLAY")
 	tex:SetAllPoints()
 	tex:SetTexture(big and STAR or DOT)
@@ -457,6 +473,32 @@ end
 function mod:Marks(list)
 	marks = (type(list) == "table" and #list > 0) and list or nil
 	self:UpdatePins()
+end
+
+-- Opens the world map so the dots can be seen: when none lies on the map that is shown,
+-- it turns to the map of `prefer` (the nearest place), else to the map with the most dots.
+-- Returns how many dots are on the map now.
+function mod:FocusMarks(prefer)
+	local c, wm = canvas()
+	if not (marks and wm) then return 0 end
+	if wm.IsShown and not wm:IsShown() then
+		if _G.InCombatLockdown and _G.InCombatLockdown() then return 0 end
+		if type(_G.ToggleWorldMap) == "function" then pcall(_G.ToggleWorldMap)
+		elseif wm.Show then wm:Show() end
+	end
+	self:UpdatePins()
+	if (self.shownMarks or 0) > 0 or not wm.SetMapID then return self.shownMarks or 0 end
+	local target = prefer
+	if not target then
+		local count, best = {}, 0
+		for _, e in ipairs(marks) do
+			count[e.m] = (count[e.m] or 0) + 1
+			if count[e.m] > best then best, target = count[e.m], e.m end
+		end
+	end
+	if target then pcall(wm.SetMapID, wm, target) end
+	self:UpdatePins()
+	return self.shownMarks or 0
 end
 
 local function hookMap()
