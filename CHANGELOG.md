@@ -3,6 +3,16 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.13.2
+
+### Leeroylink 0.14.2: a calm mascot, numbers in a speech bubble
+- **No more wobbling:** the figure's frame now has a fixed size – numbers getting longer or shorter no longer push it sideways – and it is not re-anchored every few seconds. It turns only in real, eased steps (no tiny back-and-forth), has a dead zone in the middle when it follows the mouse, and the bubble fades instead of scaling. A model that takes a moment to load is no longer loaded again and again.
+- **Swaying is now its own switch** and off by default; gestures (wave, cheer, bow) are calmer and rarer, and each plays to its end.
+- **Where the numbers show** – right-click → *Numbers*:
+  - beside the figure: *always*, *on mouse-over* or *not at all*
+  - *as a speech bubble on mouse-over* and/or *as a speech bubble on click* (a second click closes it; with mouse-over on, a click keeps it for a while). The bubble also lists the finished quests.
+- The old *figure only* look becomes *not beside the figure*; your settings carry over.
+
 ## 2.13.1
 
 ### Leeroylink 0.14.1: the mascot comes alive

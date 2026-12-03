@@ -287,15 +287,18 @@ CASES = [
     _c("sessions-07", "sessions", "game",
        ("Maskottchen im Spiel", "Einloggen (nicht Höchststufe), eine Quest fertig machen, ein paar Gegner besiegen; "
         "Rechtsklick auf das Maskottchen → Figur → Klassiker → Murloc; Werte → EP/h aus; Darstellung → Figur rechts; "
-        "Strg+Mausrad über der Figur; einen Kampf beginnen.",
-        "Unten rechts steht eine Figur ohne Rahmen, die Werte schweben daneben, ohne sich zu überlappen; sie wippt, "
-        "dreht sich zur Maus und winkt zur Begrüßung. Sprechblasen bei fertiger Quest und Stufenaufstieg (Jubel, Leuchten); "
+        "Strg+Mausrad über der Figur; einen Kampf beginnen; Werte → „Als Sprechblase beim Klick“ und auf die Figur klicken.",
+        "Unten rechts steht eine Figur ohne Rahmen, die Werte schweben daneben, ohne sich zu überlappen; sie steht ruhig "
+        "(kein Zittern, kein Springen, wenn sich die Zahlen ändern), dreht sich weich zur Maus und winkt zur Begrüßung. "
+        "Ein Klick zeigt die Werte in einer Sprechblase, ein zweiter schließt sie. Sprechblasen bei fertiger Quest und Stufenaufstieg (Jubel, Leuchten); "
         "Figur, Zeilen, Seite und Größe ändern sich sofort; im Kampf blendet sie aus und danach wieder ein; nach /reload "
         "bleibt alles."),
        ("Mascot in the game", "Log in (not max level), finish a quest, defeat a few enemies; right-click the mascot → "
-        "Figure → Murloc; /lz mascot size 1.3.",
-        "Bottom right a figure without a frame, the numbers float beside it without overlapping; it sways, turns to "
-        "the mouse and waves hello. Bubbles on a finished quest and a level up (cheer, glow); figure, lines, side and "
+        "Figure → Classics → Murloc; Numbers → XP/h off; Look → figure on the right; Ctrl+wheel over it; start a "
+        "fight; Numbers → \"As a speech bubble on click\" and click the figure.",
+        "Bottom right a figure without a frame, the numbers float beside it without overlapping; it stands calm (no "
+        "jitter, no jumping when the numbers change), turns smoothly to the mouse and waves hello. A click shows the "
+        "numbers in a speech bubble, a second one closes it. Bubbles on a finished quest and a level up (cheer, glow); figure, lines, side and "
         "size change at once; it fades out in combat and back in after; everything stays after /reload.")),
     _c("sessions-08", "sessions", "game friend",
        ("Levelrennen mit einem Freund", "/lz rennen → „Neues Rennen“ (Ziel ein paar Stufen höher); den Code an einen "

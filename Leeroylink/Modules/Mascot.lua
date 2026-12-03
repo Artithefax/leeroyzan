@@ -23,10 +23,12 @@ local options = {
 	{ key = "window", label = { "Maskottchen zeigen", "Show the mascot" } },
 	{ key = "bubbles", label = { "Sprechblasen bei Ereignissen", "Speech bubbles when something happens" } },
 	{ key = "chatty", label = { "Gesprächig (ab und zu ein Tipp)", "Chatty (a tip now and then)" } },
-	{ key = "anim", label = { "Bewegt sich (wippt, winkt, jubelt)", "Moves (sways, waves, cheers)" } },
+	{ key = "anim", label = { "Gesten (winkt, jubelt, verbeugt sich)", "Gestures (waves, cheers, bows)" } },
+	{ key = "sway", label = { "Wippt leicht hin und her", "Sways gently" } },
 	{ key = "follow", label = { "Dreht sich zur Maus", "Turns to the mouse" } },
 	{ key = "backdrop", label = { "Dunkler Schleier hinter den Werten", "Dark veil behind the numbers" } },
-	{ key = "hover", label = { "Werte nur beim Drüberfahren zeigen", "Show the numbers only on mouse-over" } },
+	{ key = "bubbleHover", label = { "Werte als Sprechblase beim Drüberfahren", "Numbers as a speech bubble on mouse-over" } },
+	{ key = "bubbleClick", label = { "Werte als Sprechblase beim Klick", "Numbers as a speech bubble on click" } },
 	{ key = "hideCombat", label = { "Im Kampf ausblenden", "Hide in combat" } },
 	{ key = "hideInstance", label = { "In Dungeons und Schlachtzügen ausblenden", "Hide in dungeons and raids" } },
 	{ key = "hideGroup", label = { "In Gruppen ausblenden", "Hide in groups" } },
@@ -45,7 +47,8 @@ local mod = LZ:NewModule("Mascot", {
 		"A figure from the game (Magni, Thrall, Hogger, Ragnaros, a murloc, a chicken … or your character) with your leveling numbers beside it – no bar, no frame: level, XP to the next level, pending quest XP, rested XP, XP per hour, time and enemies to level, session time, place in the level race. It moves and speaks when something happens. Right-click: figure, numbers, size, showing and hiding. Ctrl+mouse wheel: size. /lz mascot",
 	},
 	defaults = {
-		window = true, bubbles = true, chatty = false, anim = true, follow = true, backdrop = false, hover = false,
+		window = true, bubbles = true, chatty = false, anim = true, sway = false, follow = true, backdrop = false,
+		textMode = "always", bubbleHover = false, bubbleClick = false,
 		hideCombat = true, hideInstance = false, hideGroup = false, maxLevel = false, lock = false, hideBlizzard = false,
 		lLevel = true, lNeed = true, lQuest = true, lRested = true, lRate = true, lEta = true, lKills = false,
 		lSession = true, lRace = true,
@@ -280,6 +283,10 @@ local function dur(sec)
 	return LZ.Duration(sec)
 end
 
+-- the same colors, readable on the light speech bubble
+local DARK = { ffffff = "2a1a08", d8d8d8 = "3a2e20", ffd100 = "7a5200", ["6fb6ff"] = "1d5c99", a0a0a0 = "5c5045",
+	["8a8a8a"] = "6e6458", ff9933 = "9a4a00" }
+
 -- the lines next to the figure: { text, color }
 function mod:Lines(st)
 	st = st or self:Stats()
@@ -312,7 +319,10 @@ function mod:Lines(st)
 		local r = st.race
 		add("lRace", string.format(T("%s: Platz %d/%d", "%s: place %d/%d"), r.name, r.place, r.of), "ff9933")
 	end
-	for _, l in ipairs(out) do l.colored = l.color and LZ.Color(l.color, l.text) or l.text end
+	for _, l in ipairs(out) do
+		l.colored = l.color and LZ.Color(l.color, l.text) or l.text
+		l.dark = LZ.Color(DARK[l.color or "ffffff"] or "2a1a08", l.text)
+	end
 	return out
 end
 
@@ -346,7 +356,9 @@ local TIPS = {
 }
 
 ----------------------------------------------------------------------
--- The figure on the screen: no frame – the model, the numbers in shadowed text, a bubble
+-- The figure on the screen: no frame – the model, the numbers in shadowed text, a bubble.
+-- The frame that is placed and dragged is the model alone, with a fixed size: numbers that get longer
+-- or shorter never move the figure. The text hangs beside it.
 ----------------------------------------------------------------------
 local root, model, textBox, veil, nameFS, bubble, glow
 local rows = {}
@@ -354,7 +366,6 @@ local MAX_ROWS = #LINES
 local STYLE = {
 	normal = { model = 96, h = 118, font = "GameFontHighlightSmall", name = "GameFontNormal", row = 13 },
 	compact = { model = 70, h = 86, font = "GameFontHighlightSmall", name = "GameFontNormalSmall", row = 12 },
-	figure = { model = 110, h = 132, font = "GameFontHighlightSmall", name = "GameFontNormal", row = 13 },
 	big = { model = 130, h = 156, font = "GameFontHighlight", name = "GameFontNormalLarge", row = 16 },
 }
 local BACKDROP_TEMPLATE = _G.BackdropTemplateMixin and "BackdropTemplate" or nil
@@ -364,14 +375,18 @@ local BUBBLE_BACKDROP = {
 	tile = true, tileSize = 16, edgeSize = 12,
 	insets = { left = 3, right = 3, top = 3, bottom = 3 },
 }
+local BASE_ROT = 0.35
+-- how long the game's animations take until they are back at rest
+local ANIM_TIME = { [60] = 2.0, [64] = 1.8, [65] = 1.8, [66] = 1.9, [67] = 2.4, [68] = 2.6, [69] = 4, [70] = 2.4 }
 
--- what moves: target alphas, rotation, tweened numbers, the current animation
-local anim = { alpha = 0, textAlpha = 1, t = 0, rot = 0, animUntil = 0, nextIdle = 0, bubbleT = 0, glowUntil = 0 }
+-- what moves: target alphas, rotation, the current animation, the bubble
+local anim = { alpha = 0, textAlpha = 1, t = 0, rot = BASE_ROT, shownRot = nil, animUntil = 0, nextIdle = 0, bubbleT = 0, glowUntil = 0 }
 
 local function style() return STYLE[mod.opt.style] or STYLE.normal end
 
 local function modelLoaded()
 	if not model then return false end
+	if type(model.GetModelFileID) ~= "function" and type(model.GetModel) ~= "function" then return true end
 	local id = call(model.GetModelFileID, model) or call(model.GetModel, model)
 	return id ~= nil and id ~= 0 and id ~= ""
 end
@@ -379,15 +394,18 @@ end
 function mod:Play(name, secs)
 	if not model then return end
 	local id = ANIM[name] or name
+	if anim.current == id and GetTime() < anim.animUntil then return end   -- no restart in the middle
 	call(model.SetAnimation, model, id)
 	anim.current = id
-	anim.animUntil = GetTime() + (secs or 2.5)
+	anim.animUntil = GetTime() + (secs or ANIM_TIME[id] or 2)
 end
 
 local function camera(fig)
 	local full = mod.opt.view == "full"
 	call(model.SetPortraitZoom, model, full and 0 or (fig.zoom or 0.55))
 	call(model.SetCamDistanceScale, model, full and (fig.cam or 1.1) or 1)
+	call(model.SetRotation, model, anim.rot)
+	anim.shownRot = anim.rot
 end
 
 function mod:ApplyFigure()
@@ -399,14 +417,19 @@ function mod:ApplyFigure()
 	if fig.unit then call(model.SetUnit, model, fig.unit) else call(model.SetCreature, model, fig.npc) end
 	camera(fig)
 	if nameFS then nameFS:SetText(P(fig.name)) end
-	-- the client may need a moment for a creature it has not seen; after that: your own character
-	local tries = 0
+	-- the client may need a moment for a creature it has not seen; it is not asked again (that would
+	-- reload the model and make it jump) – after 5 seconds without a model: your own character
+	if fig.unit then return end
+	local waited, wasLoaded = 0, modelLoaded()
 	local function check()
-		if not model or self.shownFigure ~= fig or fig.unit then return end
-		if modelLoaded() then camera(fig) return end
-		tries = tries + 1
-		if tries < 5 then
-			call(model.SetCreature, model, fig.npc)
+		if not model or self.shownFigure ~= fig then return end
+		if modelLoaded() then
+			if not wasLoaded then camera(fig) end
+			return
+		end
+		waited = waited + 1
+		if waited == 3 then call(model.SetCreature, model, fig.npc) end
+		if waited < 5 then
 			LZ.After(1, function() LZ:Safe(check) end)
 		else
 			self.modelFallback = true
@@ -414,7 +437,7 @@ function mod:ApplyFigure()
 			camera({})
 		end
 	end
-	if not fig.unit then LZ.After(1, function() LZ:Safe(check) end) end
+	LZ.After(1, function() LZ:Safe(check) end)
 end
 
 local function shadow(fs)
@@ -436,6 +459,7 @@ local function buildBubble()
 	text:SetPoint("TOPRIGHT", -10, -8)
 	text:SetJustifyH("LEFT")
 	if text.SetTextColor then text:SetTextColor(0.15, 0.1, 0.05) end
+	if text.SetSpacing then text:SetSpacing(2) end
 	bubble.text = text
 	local tail = bubble:CreateTexture(nil, "ARTWORK")
 	tail:SetSize(12, 12)
@@ -448,10 +472,19 @@ local function buildBubble()
 	bubble:Hide()
 end
 
+-- the hint in the tooltip, depending on what a click does
+local function hint()
+	return mod.opt.bubbleClick
+		and T("Klick: Werte · Rechtsklick: Einstellungen · Strg+Mausrad: Größe · Ziehen: verschieben",
+			"Click: numbers · Right-click: settings · Ctrl+wheel: size · Drag: move")
+		or T("Klick: was gibt's? · Rechtsklick: Einstellungen · Strg+Mausrad: Größe · Ziehen: verschieben",
+			"Click: what's up? · Right-click: settings · Ctrl+wheel: size · Drag: move")
+end
+
 local function build()
 	if root then return root end
 	root = CreateFrame("Button", "LeeroylinkMascot", UIParent)
-	root:SetSize(260, 118)
+	root:SetSize(STYLE.normal.model, STYLE.normal.h)
 	root:SetFrameStrata("MEDIUM")
 	root:SetClampedToScreen(true)
 	root:SetMovable(true)
@@ -467,6 +500,7 @@ local function build()
 	end)
 	root:SetScript("OnClick", function(_, btn)
 		if btn == "RightButton" then LZ:Safe(mod.OpenMenu, mod, root)
+		elseif mod.opt.bubbleClick then LZ:Safe(mod.ToggleInfo, mod, "click")
 		else LZ:Safe(mod.Say, mod, mod:Remark(), true, "talk") end
 	end)
 	root:SetScript("OnMouseWheel", function(_, delta)
@@ -474,22 +508,26 @@ local function build()
 	end)
 	root:SetScript("OnEnter", function(f)
 		anim.hover = true
+		if mod.opt.bubbleHover then
+			LZ:Safe(mod.ShowInfo, mod, "hover")
+			return
+		end
 		local tip = _G.GameTooltip
 		if not tip then return end
 		tip:SetOwner(f, "ANCHOR_TOP")
 		tip:AddLine(P(mod:Figure().name), 1, 0.82, 0)
 		local st = mod.last or mod:Stats()
-		if mod.opt.hover or mod.opt.style == "figure" then
+		if mod.opt.textMode == "never" then
 			for _, l in ipairs(mod:Lines(st)) do tip:AddLine(l.colored) end
 		end
 		for _, t in ipairs(st.questTitles or {}) do tip:AddLine("- " .. t, 0.8, 0.8, 0.8) end
-		tip:AddLine(T("Klick: was gibt's? · Rechtsklick: Einstellungen · Strg+Mausrad: Größe · Ziehen: verschieben",
-			"Click: what's up? · Right-click: settings · Ctrl+wheel: size · Drag: move"), 0.6, 0.6, 0.6, true)
+		tip:AddLine(hint(), 0.6, 0.6, 0.6, true)
 		tip:Show()
 	end)
 	root:SetScript("OnLeave", function()
 		anim.hover = false
 		if _G.GameTooltip then GameTooltip:Hide() end
+		if bubble and bubble.kind == "info" and bubble.by == "hover" then mod:FadeBubble() end
 	end)
 
 	glow = root:CreateTexture(nil, "BACKGROUND")
@@ -498,6 +536,7 @@ local function build()
 	glow:SetAlpha(0)
 
 	model = CreateFrame("PlayerModel", nil, root)
+	model:SetAllPoints(root)
 	glow:SetPoint("CENTER", model, "CENTER", 0, 0)
 
 	textBox = CreateFrame("Frame", nil, root)
@@ -521,29 +560,39 @@ local function build()
 	return root
 end
 
--- puts model, name, rows and bubble in place for the style and side chosen
+-- puts model, name, rows and bubble in place. Anchors and sizes only change with the style or the side;
+-- every refresh just writes the numbers.
+local layoutKey
 function mod:Layout(list)
 	if not root then return end
 	local s = style()
 	local right = self.opt.side == "right"
-	local onlyFigure = self.opt.style == "figure"
-	model:ClearAllPoints()
-	model:SetSize(s.model, s.h)
-	model:SetPoint(right and "BOTTOMRIGHT" or "BOTTOMLEFT", root, right and "BOTTOMRIGHT" or "BOTTOMLEFT", 0, 0)
-	glow:SetSize(s.model * 1.6, s.model * 1.6)
-	local fontName = _G[s.font] and s.font or "GameFontHighlightSmall"
-	nameFS:SetFontObject(_G[s.name] or _G.GameFontNormal)
-	nameFS:ClearAllPoints()
-	nameFS:SetPoint(right and "TOPRIGHT" or "TOPLEFT", textBox, right and "TOPRIGHT" or "TOPLEFT", right and -6 or 6, -4)
-	nameFS:SetJustifyH(right and "RIGHT" or "LEFT")
+	local key = (self.opt.style or "") .. ":" .. (self.opt.side or "")
+	if key ~= layoutKey then
+		layoutKey = key
+		root:SetSize(s.model, s.h)
+		glow:SetSize(s.model * 1.6, s.model * 1.6)
+		nameFS:SetFontObject(_G[s.name] or _G.GameFontNormal)
+		nameFS:ClearAllPoints()
+		nameFS:SetPoint(right and "TOPRIGHT" or "TOPLEFT", textBox, right and "TOPRIGHT" or "TOPLEFT", right and -6 or 6, -4)
+		nameFS:SetJustifyH(right and "RIGHT" or "LEFT")
+		for i = 1, MAX_ROWS do
+			local fs = rows[i]
+			fs:SetFontObject(_G[s.font] or _G.GameFontHighlightSmall)
+			fs:ClearAllPoints()
+			fs:SetPoint(right and "TOPRIGHT" or "TOPLEFT", textBox, right and "TOPRIGHT" or "TOPLEFT", right and -6 or 6, -6 - s.row - (i - 1) * s.row)
+			fs:SetJustifyH(right and "RIGHT" or "LEFT")
+		end
+		bubble:ClearAllPoints()
+		bubble:SetPoint(right and "BOTTOMRIGHT" or "BOTTOMLEFT", root, right and "TOPRIGHT" or "TOPLEFT", right and 10 or -10, -10)
+		bubble.tail:ClearAllPoints()
+		bubble.tail:SetPoint("TOP", bubble, right and "BOTTOMRIGHT" or "BOTTOMLEFT", right and -(s.model / 2 + 10) or (s.model / 2 + 10), 6)
+		self.textW = nil
+	end
 	local widest = nameFS.GetStringWidth and (nameFS:GetStringWidth() or 0) or 0
 	list = list or {}
 	for i = 1, MAX_ROWS do
 		local fs = rows[i]
-		fs:SetFontObject(_G[fontName])
-		fs:ClearAllPoints()
-		fs:SetPoint(right and "TOPRIGHT" or "TOPLEFT", textBox, right and "TOPRIGHT" or "TOPLEFT", right and -6 or 6, -6 - s.row - (i - 1) * s.row)
-		fs:SetJustifyH(right and "RIGHT" or "LEFT")
 		if list[i] then
 			fs:SetText(list[i].colored)
 			fs:Show()
@@ -554,18 +603,16 @@ function mod:Layout(list)
 			fs:Hide()
 		end
 	end
+	-- the box only grows while shown, so the veil does not twitch with every number
 	local textW = math.max(110, math.min(320, widest + 14))
+	if self.textW and textW < self.textW and textW > self.textW - 30 then textW = self.textW end
+	self.textW = textW
 	local textH = 10 + s.row * (#list + 1)
 	textBox:ClearAllPoints()
 	textBox:SetSize(textW, textH)
-	textBox:SetPoint(right and "BOTTOMRIGHT" or "BOTTOMLEFT", model, right and "BOTTOMLEFT" or "BOTTOMRIGHT", right and 2 or -2, math.max(4, (s.h - textH) / 2))
-	if onlyFigure then textBox:Hide() else textBox:Show() end
+	textBox:SetPoint(right and "BOTTOMRIGHT" or "BOTTOMLEFT", root, right and "BOTTOMLEFT" or "BOTTOMRIGHT", right and 2 or -2, math.max(4, (s.h - textH) / 2))
+	textBox:SetShown(self.opt.textMode ~= "never")
 	veil:SetShown(self.opt.backdrop and true or false)
-	root:SetSize(s.model + (onlyFigure and 0 or textW), math.max(s.h, textH))
-	bubble:ClearAllPoints()
-	bubble:SetPoint(right and "BOTTOMRIGHT" or "BOTTOMLEFT", model, right and "TOPRIGHT" or "TOPLEFT", right and 10 or -10, -10)
-	bubble.tail:ClearAllPoints()
-	bubble.tail:SetPoint("TOP", bubble, right and "BOTTOMRIGHT" or "BOTTOMLEFT", right and -(s.model / 2 + 10) or (s.model / 2 + 10), 6)
 end
 
 function mod:Place()
@@ -575,7 +622,7 @@ function mod:Place()
 	if type(pos) == "table" and pos[1] then
 		root:SetPoint(pos[1], UIParent, pos[2] or pos[1], pos[3] or 0, pos[4] or 0)
 	else
-		root:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -280, 150)
+		root:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -340, 150)
 	end
 	call(root.SetScale, root, math.max(0.5, math.min(2, tonumber(self.opt.scale) or 1)))
 end
@@ -613,13 +660,14 @@ function mod:Refresh()
 	build()
 	self.rows = self:Lines(st)
 	self:Layout(self.rows)
+	if bubble.kind == "info" and bubble:IsShown() then self:FillInfo(st) end
 	if not root:IsShown() then anim.alpha = 0 end
 	anim.target = tonumber(self.opt.alpha) or 1
 	root:Show()
 	self:UpdateBlizzardBar()
 end
 
--- every frame: fading, the numbers on mouse-over, swaying and turning, idle animations, the bubble
+-- every frame: fading, the numbers on mouse-over, turning, gestures, the bubble
 function mod:Animate(elapsed)
 	elapsed = math.min(elapsed or 0, 0.1)
 	anim.t = anim.t + elapsed
@@ -632,52 +680,58 @@ function mod:Animate(elapsed)
 		root:SetAlpha(anim.alpha)
 		if anim.alpha <= 0 and target <= 0 then root:Hide() return end
 	end
-	-- numbers only on mouse-over
-	local tt = (not self.opt.hover or anim.hover) and 1 or 0
+	-- numbers beside the figure only on mouse-over
+	local tt = (self.opt.textMode ~= "hover" or anim.hover) and 1 or 0
 	if anim.textAlpha ~= tt then
 		anim.textAlpha = tt > anim.textAlpha and math.min(1, anim.textAlpha + elapsed * 4) or math.max(0, anim.textAlpha - elapsed * 2)
 		textBox:SetAlpha(anim.textAlpha)
 	end
-	-- turn to the mouse, else sway a little
-	local rot = 0.35
+	-- turning: to the mouse while it is over the figure, a slow sway if wanted, else standing still.
+	-- Eased and only written when it really changes – no jitter from tiny steps.
+	local rot = BASE_ROT
 	if self.opt.follow and anim.hover then
 		local scale = (root.GetEffectiveScale and root:GetEffectiveScale()) or 1
 		local cx = call(G("GetCursorPosition"))
-		local mx = model.GetCenter and model:GetCenter()
-		if cx and mx then rot = math.max(-1.1, math.min(1.1, (cx / scale - mx) / 120)) end
-	elseif self.opt.anim then
-		rot = 0.35 + math.sin(anim.t * 0.7) * 0.18
+		local mx = root.GetCenter and root:GetCenter()
+		if cx and mx then
+			local d = cx / scale - mx
+			if math.abs(d) < 12 then d = 0 end                 -- dead zone in the middle
+			rot = BASE_ROT + math.max(-0.7, math.min(0.7, d / 220))
+		end
+	elseif self.opt.sway then
+		rot = BASE_ROT + math.sin(anim.t * 0.35) * 0.08
 	end
-	anim.rot = anim.rot + (rot - anim.rot) * math.min(1, elapsed * 4)
-	call(model.SetRotation, model, anim.rot)
-	-- animations: back to standing; now and then something by itself
+	anim.rot = anim.rot + (rot - anim.rot) * math.min(1, elapsed * 2.5)
+	if not anim.shownRot or math.abs(anim.rot - anim.shownRot) > 0.004 then
+		anim.shownRot = anim.rot
+		call(model.SetRotation, model, anim.rot)
+	end
+	-- gestures: back to standing when done; now and then one by itself
 	if anim.current and anim.current ~= 0 and now >= anim.animUntil then
 		call(model.SetAnimation, model, 0)
 		anim.current = 0
 	end
 	if self.opt.anim and now >= anim.nextIdle then
 		if anim.nextIdle > 0 and (anim.current or 0) == 0 and not (bubble and bubble:IsShown()) then
-			local pick = ({ "talk", "laugh", "bow", "question", "exclaim" })[math.random(5)]
-			self:Play(pick, 2.5)
+			self:Play(({ "talk", "laugh", "bow" })[math.random(3)])
 		end
-		anim.nextIdle = now + 35 + math.random() * 45
+		anim.nextIdle = now + 60 + math.random() * 60
 	end
 	-- level-up glow
 	if anim.glowUntil > now then
 		anim.glowOn = true
-		glow:SetAlpha(0.4 + 0.4 * math.sin(anim.t * 8))
+		glow:SetAlpha(0.35 + 0.35 * math.sin(anim.t * 5))
 	elseif anim.glowOn then
 		anim.glowOn = nil
 		glow:SetAlpha(0)
 	end
-	-- bubble: pops in, stays, fades out
+	-- bubble: fades in, stays, fades out (no scaling – that made it wobble)
 	if bubble:IsShown() then
 		anim.bubbleT = anim.bubbleT + elapsed
-		local a = math.min(1, anim.bubbleT * 6)
+		local a = math.min(1, anim.bubbleT * 7)
 		if anim.bubbleOut and now >= anim.bubbleOut then a = math.max(0, 1 - (now - anim.bubbleOut) * 3) end
-		bubble:SetAlpha(a)
-		call(bubble.SetScale, bubble, 0.85 + 0.15 * math.min(1, anim.bubbleT * 6))
-		if a <= 0 and anim.bubbleOut and now > anim.bubbleOut then bubble:Hide() end
+		if a ~= anim.bubbleA then anim.bubbleA = a; bubble:SetAlpha(a) end
+		if a <= 0 and anim.bubbleOut and now > anim.bubbleOut then bubble:Hide(); bubble.kind = nil end
 	end
 end
 
@@ -685,8 +739,23 @@ end
 -- Speech bubble
 ----------------------------------------------------------------------
 function mod:Hush()
-	if bubble then bubble:Hide() end
-	if model then call(model.SetAnimation, model, 0); anim.current = 0 end
+	if bubble then bubble:Hide(); bubble.kind = nil end
+	if model and (anim.current or 0) ~= 0 then call(model.SetAnimation, model, 0); anim.current = 0 end
+end
+
+function mod:FadeBubble()
+	if bubble and bubble:IsShown() then anim.bubbleOut = math.min(anim.bubbleOut or math.huge, GetTime()) end
+end
+
+local function openBubble(text, kind, width, secs)
+	bubble.kind = kind
+	bubble:SetWidth(width or 210)
+	bubble.text:SetText(text)
+	bubble:SetHeight((bubble.text:GetStringHeight() or 12) + 18)
+	local fresh = not bubble:IsShown()
+	anim.bubbleOut = secs and (GetTime() + secs) or nil
+	if fresh then anim.bubbleT, anim.bubbleA = 0, nil; bubble:SetAlpha(0) else anim.bubbleT = 1 end
+	bubble:Show()
 end
 
 -- text; force: also when bubbles are off; gesture: an animation name
@@ -703,18 +772,59 @@ function mod:Say(text, force, gesture)
 	if not root:IsShown() then self:Refresh() end
 	local voice = self:Voice()
 	local shown = (voice and math.random(3) == 1) and (voice .. " " .. text) or text
-	bubble.text:SetText(shown)
-	bubble:SetHeight((bubble.text:GetStringHeight() or 12) + 18)
-	anim.bubbleT, anim.bubbleOut = 0, GetTime() + math.max(5, math.min(12, #shown / 12))
-	bubble:SetAlpha(0)
-	bubble:Show()
-	self:Play(gesture or "talk", 2.5)
+	openBubble(shown, "say", 210, math.max(5, math.min(12, #shown / 12)))
+	self:Play(gesture or "talk")
 	return true
 end
 
+-- the numbers in the bubble (mouse-over or click)
+function mod:FillInfo(st)
+	st = st or self.last or self:Stats()
+	local out = { LZ.Color("7a5200", P(self:Figure().name)) }
+	for _, l in ipairs(self:Lines(st)) do out[#out + 1] = l.dark end
+	if #(st.questTitles or {}) > 0 then
+		for _, t in ipairs(st.questTitles) do out[#out + 1] = LZ.Color("6e6458", "- " .. t) end
+	end
+	bubble.text:SetText(table.concat(out, "\n"))
+	bubble:SetHeight((bubble.text:GetStringHeight() or 12) + 18)
+	self.infoText = table.concat(out, "\n")
+end
+
+function mod:ShowInfo(by)
+	local st = self.last or self:Stats()
+	if self:HiddenBy(st) then return false end
+	build()
+	if bubble.kind == "say" and bubble:IsShown() and not (anim.bubbleOut and GetTime() >= anim.bubbleOut) then
+		if by == "hover" then return false end      -- an event bubble stays; the click asks on purpose
+	end
+	openBubble("", "info", 230, by == "click" and 12 or nil)
+	bubble.by = by
+	self:FillInfo(st)
+	return true
+end
+
+function mod:ToggleInfo(by)
+	local open = bubble and bubble.kind == "info" and bubble:IsShown() and not (anim.bubbleOut and GetTime() >= anim.bubbleOut)
+	if open then
+		if bubble.by == "hover" then
+			-- shown by the mouse already: the click keeps it for a while
+			bubble.by, anim.bubbleOut = by, GetTime() + 12
+			return true
+		end
+		self:FadeBubble()
+		return false
+	end
+	return self:ShowInfo(by)
+end
+
+-- what the bubble shows right now: "say", "info" or nil
+function mod:BubbleKind()
+	if bubble and bubble:IsShown() then return bubble.kind end
+end
+
 function mod:Celebrate()
-	anim.glowUntil = GetTime() + 2
-	self:Play("cheer", 3)
+	anim.glowUntil = GetTime() + 2.5
+	self:Play("cheer")
 end
 
 ----------------------------------------------------------------------
@@ -765,7 +875,15 @@ function mod:MenuTree()
 		for _, f in ipairs(self.FIGURES) do if f.group == g.key then kids[#kids + 1] = figure(f) end end
 		figs[#figs + 1] = { text = P(g.name), children = kids }
 	end
-	local lines = {}
+	local lines = {
+		radio("textMode", "always", { "Neben der Figur: immer", "Beside the figure: always" }),
+		radio("textMode", "hover", { "Neben der Figur: beim Drüberfahren", "Beside the figure: on mouse-over" }),
+		radio("textMode", "never", { "Nicht neben der Figur", "Not beside the figure" }),
+		{ sep = true },
+		check("bubbleHover", { "Als Sprechblase beim Drüberfahren", "As a speech bubble on mouse-over" }),
+		check("bubbleClick", { "Als Sprechblase beim Klick", "As a speech bubble on click" }),
+		{ sep = true },
+	}
 	for _, l in ipairs(LINES) do lines[#lines + 1] = check(l.key, l.label) end
 	local sizes = {}
 	for _, v in ipairs({ 0.6, 0.8, 1, 1.2, 1.5, 2 }) do
@@ -783,7 +901,6 @@ function mod:MenuTree()
 			radio("style", "normal", { "Normal", "Normal" }),
 			radio("style", "compact", { "Kompakt", "Compact" }),
 			radio("style", "big", { "Groß", "Large" }),
-			radio("style", "figure", { "Nur die Figur (Werte im Tooltip)", "Figure only (numbers in the tooltip)" }),
 			{ sep = true },
 			radio("side", "left", { "Figur links", "Figure on the left" }),
 			radio("side", "right", { "Figur rechts", "Figure on the right" }),
@@ -795,7 +912,6 @@ function mod:MenuTree()
 		} },
 		{ text = T("Größe", "Size"), children = sizes },
 		{ text = T("Ein- und Ausblenden", "Show and hide"), children = {
-			check("hover", { "Werte nur beim Drüberfahren", "Numbers only on mouse-over" }),
 			check("hideCombat", { "Im Kampf ausblenden", "Hide in combat" }),
 			check("hideInstance", { "In Dungeons und Schlachtzügen ausblenden", "Hide in dungeons and raids" }),
 			check("hideGroup", { "In Gruppen ausblenden", "Hide in groups" }),
@@ -804,7 +920,8 @@ function mod:MenuTree()
 			{ text = T("Deckkraft", "Opacity"), children = alphas },
 		} },
 		{ text = T("Bewegung und Sprache", "Motion and speech"), children = {
-			check("anim", { "Bewegt sich (wippt, winkt, jubelt)", "Moves (sways, waves, cheers)" }),
+			check("anim", { "Gesten (winkt, jubelt, verbeugt sich)", "Gestures (waves, cheers, bows)" }),
+			check("sway", { "Wippt leicht hin und her", "Sways gently" }),
 			check("follow", { "Dreht sich zur Maus", "Turns to the mouse" }),
 			check("bubbles", { "Sprechblasen bei Ereignissen", "Speech bubbles when something happens" }),
 			check("chatty", { "Gesprächig (ab und zu ein Tipp)", "Chatty (a tip now and then)" }),
@@ -921,6 +1038,14 @@ end
 LZ.Listen("RaceNews", function(text, gesture) if mod.enabled then mod:Say(text, false, gesture or "exclaim") end end)
 
 function mod:OnEnable()
+	local o = self.opt
+	if o.hover ~= nil then                       -- 0.14.1: "numbers only on mouse-over"
+		if o.hover then o.textMode = "hover" end
+		o.hover = nil
+	end
+	if o.style == "figure" then                  -- 0.14.1: "figure only, numbers in the tooltip"
+		o.style, o.textMode = "normal", "never"
+	end
 	own.xp, own.xpMax = num(call(G("UnitXP"), "player")), num(call(G("UnitXPMax"), "player"))
 	self:Refresh()
 	if not ticker and _G.C_Timer and C_Timer.NewTicker then
