@@ -130,7 +130,7 @@ class MascotTests(unittest.TestCase):
         frames(c, 30)
         self.assertTrue(c.lua.eval("LeeroylinkMascot.shown"))
         # alle Darstellungen, beide Seiten, Werte an/aus, Größe per Strg+Mausrad
-        for style in ("compact", "big", "figure", "normal"):
+        for style in ("compact", "big", "normal"):
             for side in ("right", "left"):
                 c.run(f'LZ.modules.Mascot.opt.style = "{style}"; LZ.modules.Mascot.opt.side = "{side}"; LZ.modules.Mascot:Refresh()')
                 frames(c, 3)
@@ -148,9 +148,12 @@ class MascotTests(unittest.TestCase):
         groups = [str(e.text) for e in figs if e.children]
         self.assertEqual(groups, ["Anführer", "Bösewichte", "Klassiker", "Tiere"])
         self.assertGreaterEqual(sum(len(Client.items(e.children)) for e in figs if e.children), 25)
-        hide = Client.items(tree[4].children)
-        hide[2].fn()
+        hide = {str(e.text): e for e in Client.items(tree[4].children) if e.text}
+        hide["In Dungeons und Schlachtzügen ausblenden"].fn()
         self.assertTrue(m.opt.hideInstance)
+        shown = [str(e.text) for e in Client.items(tree[1].children) if e.text]
+        self.assertEqual(shown[:5], ["Neben der Figur: immer", "Neben der Figur: beim Drüberfahren", "Nicht neben der Figur",
+                                     "Als Sprechblase beim Drüberfahren", "Als Sprechblase beim Klick"])
         c.run('LZ.modules.Mascot:SetFigure("ragnaros")')
         self.assertEqual(c.lua.eval("rawget(STUB.model, 'creature')"), 11502)
         c.run('LZ.modules.Mascot:SetFigure("random")')
@@ -287,6 +290,66 @@ class MascotTests(unittest.TestCase):
         self.assertEqual(sorted(merged["chars"]), ["Rosenbert-CAMWOWEU5Realm2PvP", "Twink-CAMWOWEU5Realm2PvP"])
         self.assertEqual(merge_races({}, {}), {})
         self.assertIn("/lz", "".join(t for t, _ in races_report({})))
+
+    def test_calm_and_info_bubbles(self):
+        """Die Figur springt nicht mit den Zahlen, dreht sich nur in echten Schritten; Werte als Sprechblase."""
+        c = self.client("Rosenbert", 'STUB.questLog = { { title = "Die Kobolde", level = 20, complete = 1, id = 77 } }; STUB.questXP[77] = 1500')
+        m = c.mascot
+        c.run("""
+            STUB.rot = 0
+            local f = STUB.model
+            f.SetRotation = function(self, r) STUB.rot = STUB.rot + 1; self.r = r end
+            function GetCursorPosition() return STUB.cx or 0, 0 end
+            LeeroylinkMascot.GetCenter = function() return 500, 300 end
+        """)
+        frames(c, 40)
+        c.run("STUB.sized = 0; LeeroylinkMascot.SetSize = function() STUB.sized = STUB.sized + 1 end"
+              "; STUB.model.ClearAllPoints = function() STUB.sized = STUB.sized + 1 end")
+        c.run("STUB.xp = 9999; STUB.fire('PLAYER_XP_UPDATE', 'player')")
+        c.advance(600)
+        c.run("LZ.modules.Mascot:Refresh(); LZ.modules.Mascot:Refresh()")
+        self.assertEqual(c.lua.eval("STUB.sized"), 0, "longer numbers never resize or re-anchor the figure")
+        # still standing: no rotation writes at all
+        c.run("STUB.rot = 0")
+        frames(c, 30)
+        self.assertEqual(c.lua.eval("STUB.rot"), 0, "no sway by default, no tiny rotation steps")
+        # the mouse: turns, eased, within limits
+        c.run("STUB.cx = 700; LeeroylinkMascot:GetScript('OnEnter')(LeeroylinkMascot)")
+        frames(c, 30)
+        r = c.lua.eval("STUB.model.r")
+        self.assertGreater(r, 0.35)
+        self.assertLessEqual(r, 0.35 + 0.7 + 1e-9)
+        c.run("LeeroylinkMascot:GetScript('OnLeave')(LeeroylinkMascot)")
+        # info bubble on mouse-over: appears, shows the numbers, goes when the mouse leaves
+        c.run("LZ.modules.Mascot.opt.bubbleHover = true; LeeroylinkMascot:GetScript('OnEnter')(LeeroylinkMascot)")
+        self.assertIn("aus 1 Quests", str(m.infoText))
+        self.assertIn("- Die Kobolde", str(m.infoText))
+        frames(c, 3)
+        self.assertEqual(m.BubbleKind(m), "info")
+        c.run("LeeroylinkMascot:GetScript('OnLeave')(LeeroylinkMascot)")
+        frames(c, 10)
+        self.assertIsNone(m.BubbleKind(m), "gone with the mouse")
+        # click: shows, second click hides; the remark comes when click bubbles are off
+        c.run("LZ.modules.Mascot.opt.bubbleHover = false; LZ.modules.Mascot.opt.bubbleClick = true")
+        self.assertTrue(m.ToggleInfo(m, "click"))
+        frames(c, 3)
+        self.assertEqual(m.BubbleKind(m), "info")
+        self.assertFalse(m.ToggleInfo(m, "click"))
+        frames(c, 10)
+        self.assertIsNone(m.BubbleKind(m))
+        c.run("LZ.modules.Mascot.opt.bubbleClick = false; LeeroylinkMascot:GetScript('OnClick')(LeeroylinkMascot, 'LeftButton')")
+        self.assertIn("Quests", str(m.lastSaid), "a click without click bubbles still gives the remark")
+        # numbers only on mouse-over, and not beside the figure
+        for mode in ("hover", "never", "always"):
+            c.run(f'LZ.modules.Mascot.opt.textMode = "{mode}"; LZ.modules.Mascot:Refresh()')
+            frames(c, 5)
+        self.assertNotIn("ERROR", c.chat())
+
+    def test_old_settings_move_over(self):
+        c = self.client("Rosenbert", 'LeeroylinkDB = { settings = { opts = { Mascot = { hover = true, style = "figure" } } } }')
+        m = c.mascot
+        self.assertEqual((str(m.opt.style), str(m.opt.textMode)), ("normal", "never"))
+        self.assertIsNone(m.opt.hover)
 
 
 if __name__ == "__main__":
