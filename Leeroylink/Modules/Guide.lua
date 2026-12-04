@@ -126,6 +126,7 @@ function mod:Go(p, cat)
 	end
 	W:Set({ { m = p.m, x = p.x, y = p.y, n = p.n .. (p.sub and (" – " .. p.sub) or "") } })
 	self:Print(string.format(T("Wegpunkt: %s (%s %.1f, %.1f)", "Waypoint: %s (%s %.1f, %.1f)"), p.n, mapName(p.m), p.x * 100, p.y * 100))
+	LZ.Emit("GuideGo", p, cat, mapName(p.m))
 end
 
 function mod:ShowAll(cat, label)

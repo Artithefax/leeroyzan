@@ -71,6 +71,7 @@ function mod:Scan(kind)
 			end
 			if e then
 				seen = seen + 1
+				if type(kindOf) == "string" and kindOf ~= "" then e.d = kindOf end
 				local link = call(api.itemLink, i)
 				e.item = LZ.ItemID(link) or e.item
 				if e.item then LZ.RememberItem(e.item, type(link) == "string" and link:match("%[(.-)%]") or nil, LZ.QualityFromLink(link)) end

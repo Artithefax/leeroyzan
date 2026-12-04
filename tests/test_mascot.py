@@ -144,14 +144,15 @@ class MascotTests(unittest.TestCase):
         labels = [str(e.text) for e in tree if e.text]
         for want in ("Figur", "Werte", "Darstellung", "Größe", "Ein- und Ausblenden", "Bewegung und Sprache"):
             self.assertIn(want, labels)
-        figs = Client.items(tree[0].children)
+        by = {str(e.text): e for e in tree if e.text}
+        figs = Client.items(by["Figur"].children)
         groups = [str(e.text) for e in figs if e.children]
         self.assertEqual(groups, ["Anführer", "Bösewichte", "Klassiker", "Tiere"])
         self.assertGreaterEqual(sum(len(Client.items(e.children)) for e in figs if e.children), 25)
-        hide = {str(e.text): e for e in Client.items(tree[4].children) if e.text}
+        hide = {str(e.text): e for e in Client.items(by["Ein- und Ausblenden"].children) if e.text}
         hide["In Dungeons und Schlachtzügen ausblenden"].fn()
         self.assertTrue(m.opt.hideInstance)
-        shown = [str(e.text) for e in Client.items(tree[1].children) if e.text]
+        shown = [str(e.text) for e in Client.items(by["Werte"].children) if e.text]
         self.assertEqual(shown[:5], ["Neben der Figur: immer", "Neben der Figur: beim Drüberfahren", "Nicht neben der Figur",
                                      "Als Sprechblase beim Drüberfahren", "Als Sprechblase beim Klick"])
         c.run('LZ.modules.Mascot:SetFigure("ragnaros")')

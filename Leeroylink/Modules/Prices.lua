@@ -42,6 +42,7 @@ function mod:Record(itemID, unitPrice)
 		h[#h + 1] = { t = now, p = unitPrice }
 		while #h > MAX_HIST do table.remove(h, 1) end
 	end
+	LZ.Emit("PriceRecorded", itemID, unitPrice)
 end
 
 function mod:Average(itemID, days)

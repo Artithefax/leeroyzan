@@ -63,6 +63,7 @@ mod:Event("PLAYER_DEAD", function(self)
 	local reckless = combatStart and ((GetTime() - combatStart) < RECKLESS_SECONDS)
 	if reckless then s.pullDeaths = s.pullDeaths + 1 end
 	s.last = time()
+	LZ.Emit("PlayerDied", reckless and true or false, s.deaths, zone)
 	self:Print(reckless and T("Wenigstens hast du Hühnchen. … Unüberlegter Pull gezählt!", "At least you have chicken. … Reckless pull counted!")
 		or string.format(T("Tod Nr. %d notiert.", "Death #%d recorded."), s.deaths))
 	combatStart = nil

@@ -292,6 +292,7 @@ local function arrived(a)
 	LZ.Skin.Sound("MAP_PING")
 	local nxt = mod:Active()
 	mod:Print(T("Wegpunkt erreicht: ", "Waypoint reached: ") .. (a.n or "?") .. (nxt and (T(" – weiter zu ", " – on to ") .. (nxt.n or "?")) or ""))
+	LZ.Emit("WaypointReached", a, nxt)
 	mod:UpdatePins()
 end
 

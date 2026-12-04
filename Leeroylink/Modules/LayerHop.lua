@@ -299,10 +299,12 @@ local function after(sec, state, fn)
 	end)
 end
 
+local targetName
 local function setState(state)
 	rq.state = state
 	rq.token = rq.token + 1
 	if refreshWindow then refreshWindow() end
+	LZ.Emit("LayerState", state, targetName and targetName() or nil)
 end
 
 local function hidePartyInvite()
@@ -316,7 +318,7 @@ local function hidePartyInvite()
 	try(G("StaticPopup_Hide"), "PARTY_INVITE")
 end
 
-local function targetName() return rq.target and (rq.target.name or "?") or "?" end
+targetName = function() return rq.target and (rq.target.name or "?") or "?" end
 
 -- the other side answered or invited: wait for the invite (longer while the game's invite popup is open)
 local function toWaiting()
@@ -404,6 +406,7 @@ function mod:Leave()
 	local PI = _G.C_PartyInfo
 	local ok = (type(PI) == "table" and try(PI.LeaveParty)) or try(G("LeaveParty"))
 	if ok then
+		LZ.Emit("LayerState", "done", name)
 		self:Print(string.format(T("Gruppe verlassen – du bist jetzt auf dem Layer von %s. Hat sich nichts geändert, lässt Blizzard gerade keinen Wechsel zu: in ein paar Minuten nochmal versuchen.",
 			"Left the group – you are on %s's layer now. If nothing changed, Blizzard does not allow a switch right now: try again in a few minutes."), name))
 	else

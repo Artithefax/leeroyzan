@@ -145,6 +145,71 @@ function mod:Chain(id)
 	return list, pos
 end
 
+-- The next step after a quest: the following quest of its chain (nil when there is none or it is done),
+-- and whether the quest closed a chain of two or more.
+function mod:NextStep(id)
+	local q = quest(id)
+	if not q then return nil, false end
+	local list, pos = self:Chain(id)
+	local nid = list[pos + 1]
+	local nq = nid and quest(nid)
+	if not nq then return nil, #list > 1 and pos == #list end
+	local QL = _G.C_QuestLog
+	local isDone = (QL and QL.IsQuestFlaggedCompleted) or _G.IsQuestFlaggedCompleted
+	if type(isDone) == "function" then
+		local ok, v = pcall(isDone, nid)
+		if ok and v == true then return nil, false end
+	end
+	local g, f = nq[START], q[FINISH]
+	local zid = type(g) == "table" and g[2] or nil
+	local zname
+	if zid and zid > 0 and _G.C_Map and C_Map.GetAreaInfo then
+		local ok, nm = pcall(C_Map.GetAreaInfo, zid)
+		if ok and type(nm) == "string" and nm ~= "" then zname = nm end
+	end
+	local d = data()
+	zname = zname or (zid and d and d.zones and d.zones[zid]) or nil
+	return {
+		id = nid, name = nq[NAME], level = nq[LVL], req = nq[REQ],
+		giver = type(g) == "table" and g[1] or nil, zone = zname,
+		x = type(g) == "table" and g[3] or nil, y = type(g) == "table" and g[4] or nil,
+		kind = type(g) == "table" and g[5] or nil,
+		sameGiver = type(g) == "table" and type(f) == "table" and g[1] == f[1] or false,
+		part = pos + 1, of = #list,
+	}, false
+end
+
+-- Zones with the most open quests around a level (own faction): { { name, n }, … }
+function mod:ZonesFor(level, limit)
+	local d = data()
+	if not d then return {} end
+	local QL = _G.C_QuestLog
+	local isDone = (QL and QL.IsQuestFlaggedCompleted) or _G.IsQuestFlaggedCompleted
+	local count = {}
+	for id, q in pairs(d.q) do
+		local lvl, req, z = q[LVL] or 0, q[REQ] or 0, q[ZONE]
+		if z and z > 0 and lvl >= level - 1 and lvl <= level + 2 and req <= level and fits(id) then
+			local ok, v = true, false
+			if type(isDone) == "function" then ok, v = pcall(isDone, id) end
+			if not (ok and v == true) then count[z] = (count[z] or 0) + 1 end
+		end
+	end
+	local list = {}
+	for z, n in pairs(count) do
+		local name
+		if _G.C_Map and C_Map.GetAreaInfo then
+			local ok, nm = pcall(C_Map.GetAreaInfo, z)
+			if ok and type(nm) == "string" and nm ~= "" then name = nm end
+		end
+		name = name or (d.zones and d.zones[z])
+		if name then list[#list + 1] = { name = name, n = n } end
+	end
+	table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
+	local out = {}
+	for i = 1, math.min(limit or 3, #list) do out[i] = list[i] end
+	return out
+end
+
 ----------------------------------------------------------------------
 -- Rewards: remembered by every character, for all of them
 ----------------------------------------------------------------------
