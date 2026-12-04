@@ -15,6 +15,8 @@ local LINES = {
 	{ key = "lRate", label = { "EP pro Stunde", "XP per hour" } },
 	{ key = "lEta", label = { "Zeit bis zur nächsten Stufe", "Time to the next level" } },
 	{ key = "lKills", label = { "Gegner bis zur nächsten Stufe", "Enemies to the next level" } },
+	{ key = "lGold", label = { "Gold pro Stunde", "Gold per hour" } },
+	{ key = "lWay", label = { "Aktiver Wegpunkt mit Entfernung", "Active waypoint with distance" } },
 	{ key = "lSession", label = { "Sitzungszeit", "Session time" } },
 	{ key = "lRace", label = { "Platz im Levelrennen", "Place in the level race" } },
 }
@@ -51,7 +53,7 @@ local mod = LZ:NewModule("Mascot", {
 		textMode = "always", bubbleHover = false, bubbleClick = false,
 		hideCombat = true, hideInstance = false, hideGroup = false, maxLevel = false, lock = false, hideBlizzard = false,
 		lLevel = true, lNeed = true, lQuest = true, lRested = true, lRate = true, lEta = true, lKills = false,
-		lSession = true, lRace = true,
+		lSession = true, lRace = true, lGold = true, lWay = true,
 		figure = "auto", scale = 1, alpha = 1, style = "normal", side = "left", view = "portrait",
 	},
 	options = options,
@@ -258,6 +260,7 @@ function mod:Stats()
 		st.played, st.gained, st.since = num(s.played), num(s.xp and s.xp.total), s.start
 		local kn = s.xp and num(s.xp.killsN) or 0
 		st.killAvg = kn > 0 and num(s.xp.kills) / kn or nil
+		if s.money then st.money = num(s.money.income) - num(s.money.spent) end
 	else
 		st.played, st.gained, st.since = time() - own.start, own.gained, own.start
 	end
@@ -267,6 +270,13 @@ function mod:Stats()
 	st.etaQuests = st.rate > 0 and st.afterQuests / st.rate * 3600 or nil
 	st.kills = st.killAvg and st.killAvg > 0 and math.ceil(st.afterQuests / st.killAvg) or nil
 	st.questsLevel = st.questXP > 0 and st.questXP >= st.need
+	st.goldRate = (st.money and st.played >= RATE_MIN) and st.money * 3600 / st.played or nil
+	local W = LZ.modules.Waypoints
+	local way = W and W.enabled and W.Active and W:Active()
+	if way then
+		local ok, d = pcall(W.Vector, W, way)
+		st.way = { name = way.n or "?", dist = ok and d or nil }
+	end
 	local R = LZ.modules.Race
 	if R and R.enabled and R.MyStanding then st.race = R:MyStanding() end
 	return st
@@ -285,7 +295,7 @@ end
 
 -- the same colors, readable on the light speech bubble
 local DARK = { ffffff = "2a1a08", d8d8d8 = "3a2e20", ffd100 = "7a5200", ["6fb6ff"] = "1d5c99", a0a0a0 = "5c5045",
-	["8a8a8a"] = "6e6458", ff9933 = "9a4a00" }
+	["8a8a8a"] = "6e6458", ff9933 = "9a4a00", ["9fe0a0"] = "2a6a2a", ff6060 = "992020" }
 
 -- the lines next to the figure: { text, color }
 function mod:Lines(st)
@@ -313,6 +323,13 @@ function mod:Lines(st)
 			add("lEta", line, "d8d8d8")
 		end
 		if st.kills then add("lKills", string.format(T("~%d Gegner bis Stufe %d", "~%d enemies to level %d"), st.kills, st.level + 1), "d8d8d8") end
+	end
+	if st.goldRate then
+		add("lGold", string.format(T("%s Gold/h", "%s gold/h"), LZ.FormatMoney(math.floor(st.goldRate))), st.goldRate >= 0 and "ffd100" or "ff6060")
+	end
+	if st.way then
+		local d = st.way.dist and string.format(T(" · %d m", " · %d yd"), math.floor(st.way.dist + 0.5)) or ""
+		add("lWay", string.format(T("Ziel: %s%s", "Target: %s%s"), st.way.name, d), "9fe0a0")
 	end
 	add("lSession", string.format(T("Sitzung: %s", "Session: %s"), dur(st.played)), "a0a0a0")
 	if st.race then
@@ -652,6 +669,7 @@ function mod:Refresh()
 	local st = self:Stats()
 	self.last = st
 	self.hiddenBy = self:HiddenBy(st)
+	if self.hiddenBy and self.showUntil and GetTime() < self.showUntil then self.hiddenBy = nil end
 	if self.hiddenBy then
 		if root and root:IsShown() then anim.target = 0 end   -- fades out, then hides
 		self:UpdateBlizzardBar()
@@ -731,7 +749,10 @@ function mod:Animate(elapsed)
 		local a = math.min(1, anim.bubbleT * 7)
 		if anim.bubbleOut and now >= anim.bubbleOut then a = math.max(0, 1 - (now - anim.bubbleOut) * 3) end
 		if a ~= anim.bubbleA then anim.bubbleA = a; bubble:SetAlpha(a) end
-		if a <= 0 and anim.bubbleOut and now > anim.bubbleOut then bubble:Hide(); bubble.kind = nil end
+		if a <= 0 and anim.bubbleOut and now > anim.bubbleOut then
+			bubble:Hide(); bubble.kind = nil
+			self:NextInQueue()
+		end
 	end
 end
 
@@ -758,23 +779,66 @@ local function openBubble(text, kind, width, secs)
 	bubble:Show()
 end
 
--- text; force: also when bubbles are off; gesture: an animation name
+-- what still waits to be said while a bubble is up (several things at once: one after the other)
+local queue = {}
+local QUEUE_MAX = 5
+
+function mod:NextInQueue()
+	local nxt = table.remove(queue, 1)
+	if nxt then self:Speak(nxt.text, nxt.gesture) end
+end
+
+function mod:Speak(text, gesture)
+	build()
+	if not root:IsShown() then self:Refresh() end
+	local voice = self:Voice()
+	local shown = (voice and math.random(3) == 1) and (voice .. " " .. text) or text
+	openBubble(shown, "say", 220, math.max(5, math.min(12, #shown / 12)) * (#queue > 0 and 0.8 or 1))
+	self:Play(gesture or "talk")
+end
+
+-- is the mascot on the screen right now (so a bubble would be seen)?
+function mod:Visible()
+	local st = self.last or self:Stats()
+	return self.enabled and self:HiddenBy(st) == nil and root ~= nil and root:IsShown() and (anim.target or 1) > 0
+end
+
+-- text; force: right away and also when bubbles are off; gesture: an animation name.
+-- Returns true when it will be said (now or after what is being said).
 function mod:Say(text, force, gesture)
 	if not text or text == "" then return false end
 	if not force and not self.opt.bubbles then return false end
 	self.lastSaid = text
 	local st = self.last or self:Stats()
-	if self:HiddenBy(st) then
+	if self:HiddenBy(st) and not (self.showUntil and GetTime() < self.showUntil) then
 		if force then self:Print(text) end
 		return false
 	end
 	build()
-	if not root:IsShown() then self:Refresh() end
-	local voice = self:Voice()
-	local shown = (voice and math.random(3) == 1) and (voice .. " " .. text) or text
-	openBubble(shown, "say", 210, math.max(5, math.min(12, #shown / 12)))
-	self:Play(gesture or "talk")
+	local busy = bubble.kind == "say" and bubble:IsShown() and not (anim.bubbleOut and GetTime() >= anim.bubbleOut)
+	if busy and not force then
+		for _, q in ipairs(queue) do if q.text == text then return true end end
+		if #queue >= QUEUE_MAX then table.remove(queue, 1) end
+		queue[#queue + 1] = { text = text, gesture = gesture }
+		return true
+	end
+	self:Speak(text, gesture)
 	return true
+end
+
+function mod:QueueLength() return #queue end
+
+-- shows the figure for a moment even where it would hide (a screenshot of the level-up)
+function mod:ShowFor(secs)
+	self.showUntil = GetTime() + (secs or 4)
+	build()
+	self.rows = self:Lines(self.last or self:Stats())
+	self:Layout(self.rows)
+	anim.target = tonumber(self.opt.alpha) or 1
+	anim.alpha = anim.target
+	root:SetAlpha(anim.alpha)
+	root:Show()
+	LZ.After((secs or 4) + 0.1, function() LZ:Safe(mod.Refresh, mod) end)
 end
 
 -- the numbers in the bubble (mouse-over or click)
@@ -928,6 +992,16 @@ function mod:MenuTree()
 		} },
 		{ sep = true },
 	}
+	-- other modules add their entries at the top (questions, hints, review …)
+	local extra = {}
+	for _, fn in ipairs(self.menuParts or {}) do
+		local ok, part = pcall(fn)
+		if ok and type(part) == "table" then for _, e in ipairs(part) do extra[#extra + 1] = e end end
+	end
+	if #extra > 0 then
+		for i = #extra, 1, -1 do table.insert(tree, 1, extra[i]) end
+		table.insert(tree, #extra + 1, { sep = true })
+	end
 	local R = LZ.modules.Race
 	if R and R.enabled and R.ShowWindow then
 		tree[#tree + 1] = { text = T("Levelrennen …", "Level races …"), fn = function() R:ShowWindow() end }
@@ -942,6 +1016,12 @@ function mod:MenuTree()
 		mod:Refresh()
 	end }
 	return tree
+end
+
+-- fn() returns menu entries for the top of the menu
+function mod:AddMenuPart(fn)
+	self.menuParts = self.menuParts or {}
+	self.menuParts[#self.menuParts + 1] = fn
 end
 
 function mod:OpenMenu(anchor)

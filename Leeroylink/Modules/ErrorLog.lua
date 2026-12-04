@@ -82,6 +82,7 @@ function mod:Record(msg, stack)
 	sessionTotal = sessionTotal + 1
 	local seen = sessionByAddon[addon]
 	sessionByAddon[addon] = (seen or 0) + 1
+	if not seen and addon ~= ADDON then LZ.Emit("AddonError", addon) end
 	if not seen and self.opt.notify then
 		LZ:Print(string.format(T("Fehler in %s – Details mit /lz fehler", "Error in %s – details with /lz errors"), LZ.Color("ff6060", addon)))
 		if LZ.Skin and addon ~= ADDON then

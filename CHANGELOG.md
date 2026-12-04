@@ -3,6 +3,28 @@
 The section of a version becomes the text of its GitHub release automatically
 (`tools/release_notes.py`, used by the *Build release exe* workflow).
 
+## 2.14.0
+
+### Leeroylink 0.15: the mascot helps on the way
+New module *Mascot hints* – every topic can be switched off on its own (right-click the mascot → *Hints*); the important ones go to the chat when the mascot cannot be seen. Several things at once are said one after the other.
+- **Next quest step:** after turning in, where the chain goes on (*Next: "Part Two" from Magistrate Solomon – Redridge 29, 44*), or that it goes on right here, or that the chain is done.
+- **Waypoints and questions:** *Arrived* and *on to …*; *Where is …?* in the mascot's menu asks the guards for the nearest trainer, vendor or inn and sets the arrow. New lines: the active waypoint with its distance, and **gold per hour**.
+- **New level:** new abilities at the class trainer (with the nearest one), talent points from 10, riding at 40, and the zones with the most open quests for your level.
+- **Rested XP:** full rested XP, and when you log out outside an inn: where the nearest inn is.
+- **Wanted items:** `/lz wanted [item]` (shift-click) – the mascot tells you when it drops, when a vendor sells it, when it shows up in the auction house, and whether an alt already has it.
+- **Valuable loot:** what an item is worth in the auction house or at a vendor (from 1 gold, adjustable), epics with a cheer.
+- **Repairs and bags:** gear at 25 % and 10 % with the nearest repair vendor, bags full or almost full, gray items and repair costs at a vendor (unless the automation already does it).
+- **Professions:** what you can craft with your bags that still gives skill points (`/lz craft` lists everything), recipes for your professions at a vendor (known ones left out), and when it is time for the next rank at the trainer.
+- **Checklists, notes, reminders:** open tasks at login; zone and NPC notes; `/lz remind <text>` for the next login, `level 25 <text>` or `here <text>` for this zone.
+- **Alts:** which alts have filled their rested XP while you were away.
+- **Level race:** who of your race is playing right now and how far ahead or behind, plus a weekly review.
+- **Layer switch:** the mascot comments on asking, waiting, joining and the done switch.
+- **Deaths and enemies:** a word after a death (a Leeroy moment after a reckless pull), rare and elite kills, a warning when you target an elite far above you, a rare or a world boss.
+- **Records:** best XP per hour, longest session, quest and kill milestones per character.
+- **Review of the day** when you log out (or from the menu, `/lz review`): time, XP, levels, gold, quests, enemies, deaths.
+- **Screenshot** of the cheering mascot on a level-up.
+- **Updates and errors:** waiting addon updates and new changelogs, an addon that threw an error, low FPS.
+
 ## 2.13.2
 
 ### Leeroylink 0.14.2: a calm mascot, numbers in a speech bubble

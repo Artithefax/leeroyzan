@@ -72,6 +72,7 @@ local function bookKill(name, c)
 	local z = zoneEntry(zoneName())
 	z.kills = (z.kills or 0) + 1
 	if rt.run then rt.run.kills = rt.run.kills + 1 end
+	LZ.Emit("Kill", name, c)
 end
 
 -- a kill counted from the XP line gets its name/class from the unit later

@@ -300,6 +300,19 @@ CASES = [
         "jitter, no jumping when the numbers change), turns smoothly to the mouse and waves hello. A click shows the "
         "numbers in a speech bubble, a second one closes it. Bubbles on a finished quest and a level up (cheer, glow); figure, lines, side and "
         "size change at once; it fades out in combat and back in after; everything stays after /reload.")),
+    _c("sessions-09", "sessions", "game",
+       ("Maskottchen-Hinweise unterwegs", "Eine Quest einer Questreihe abgeben; Rechtsklick auf das Maskottchen → Wo ist …? → "
+        "Dienste → Gasthaus; /lz gesucht und einen Gegenstand mit Shift-Klick anhängen; einen Händler ansprechen; /lz erinnern "
+        "hier Test, Zone verlassen und wiederkommen; /camp außerhalb eines Gasthauses.",
+        "Nach dem Abgeben nennt das Maskottchen die nächste Quest und wo es weitergeht; der Pfeil zeigt zum Gasthaus und es sagt "
+        "„Hier lang …“; beim Händler meldet es graue Gegenstände und Reparaturkosten; die Erinnerung kommt beim Zurückkommen; beim "
+        "Ausloggen kommen Tagesrückblick und das nächste Gasthaus. Mehrere Hinweise kommen nacheinander, nicht übereinander."),
+       ("Mascot hints on the way", "Turn in a quest of a quest chain; right-click the mascot → Where is …? → Services → Inn; "
+        "/lz wanted and shift-click an item after it; talk to a vendor; /lz remind here Test, leave the zone and come back; "
+        "/camp outside an inn.",
+        "After turning in the mascot names the next quest and where it goes on; the arrow points to the inn and it says "
+        "\"This way …\"; at the vendor it mentions gray items and repair costs; the reminder comes when you return; when "
+        "logging out the review of the day and the nearest inn. Several hints come one after the other, not on top of each other.")),
     _c("sessions-08", "sessions", "game friend",
        ("Levelrennen mit einem Freund", "/lz rennen → „Neues Rennen“ (Ziel ein paar Stufen höher); den Code an einen "
         "Freund schicken, der „Beitreten“ wählt und ihn einfügt; beide spielen; danach ausloggen und in Leeroyzan "

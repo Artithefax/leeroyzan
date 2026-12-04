@@ -58,8 +58,9 @@ mod:Event("CHAT_MSG_LOOT", function(self, _, msg)
 	if not link then return end
 	local itemID = LZ.ItemID(link)
 	local quality = LZ.QualityFromLink(link) or 1
-	if quality < (self.opt.minQuality or 2) then return end
 	local count = tonumber(msg:match("|h|rx(%d+)")) or 1
+	if not looter then LZ.Emit("LootSelf", itemID, link, count, quality) end
+	if quality < (self.opt.minQuality or 2) then return end
 
 	local source
 	if UnitExists and UnitExists("target") and UnitIsDead and UnitIsDead("target") then source = UnitName("target") end

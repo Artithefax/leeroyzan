@@ -40,6 +40,9 @@ function mod:UpdateInfo()
 		if ok and role then info.role = role end
 	end
 	info.updated = time()
+	info.rested = (_G.GetXPExhaustion and _G.GetXPExhaustion()) or 0
+	info.xpMax = (UnitXPMax and UnitXPMax("player")) or nil
+	info.resting = (IsResting and IsResting()) and true or false
 	LZ.char.info = info
 	LZ.char.money = GetMoney and GetMoney() or LZ.char.money
 end
